@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skyline Cafe 掃碼點餐</title>
+<style>
+:root{--bg:#fdf3dc;--card:#fffaf0;--ink:#2b2118;--muted:#7d6c59;--accent:#f4b04a;--accent-d:#c97f12;--line:#ecdcbc;--red:#c0392b;--green:#2e7d4f;--blue:#2f6db5}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+.demobar{position:sticky;top:0;z-index:30;background:#2b2118;color:#fdf3dc;font-size:12px;display:flex;gap:5px;align-items:center;padding:7px 8px;white-space:nowrap;overflow-x:auto}
+.demobar b{color:var(--accent);margin-right:4px}
+.demobar select,.demobar button{background:#4a3b2d;color:#fdf3dc;border-radius:6px;padding:4px 7px;border:0;font-size:12px;flex:none}
+.demobar button.on{background:var(--accent);color:#2b2118}
+.demobar .rst{margin-left:auto;opacity:.7}
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px 0 10px}
+.brand{font-size:26px;font-weight:800;font-style:italic;letter-spacing:.5px}
+.sub{font-size:13px;color:var(--muted);margin-top:2px}
+.tableTag{background:var(--ink);color:#fff;border-radius:12px;padding:8px 12px;text-align:right;line-height:1.25}
+.tableTag b{font-size:18px;color:var(--accent)}
+.tableTag span{display:block;font-size:11px;opacity:.8}
+.closed{background:var(--red);color:#fff;border-radius:10px;padding:10px 12px;margin:6px 0;font-weight:600}
+.peopleRow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex-wrap:wrap}
+.peopleRow small{color:var(--muted);width:100%}
+.peopleRow.need{border-color:var(--red);box-shadow:0 0 0 2px #c0392b33}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.stepper button{width:36px;height:34px;font-size:18px}
+.stepper b{min-width:30px;text-align:center}
+.notice{margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
+.notice summary{font-weight:700;color:var(--red);cursor:pointer}
+.notice ul{margin:8px 0 2px;padding-left:18px;line-height:1.7}
+.tabs{position:sticky;top:0;z-index:10;display:flex;gap:6px;overflow-x:auto;padding:8px 0;background:var(--bg);scrollbar-width:none}
+.has-demo .tabs{top:var(--dbh,40px)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;background:var(--accent);border-radius:999px;padding:6px 13px;font-weight:700;font-size:14px}
+.cat h2{font-size:17px;margin:16px 0 6px;display:flex;align-items:center;gap:8px}
+.cat h2::after{content:"";flex:1;height:1px;background:var(--line)}
+.cat{scroll-margin-top:60px}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:7px;cursor:pointer}
+.item:active{transform:scale(.99)}
+.item.so{opacity:.5;cursor:default}
+.info{flex:1;min-width:0}
+.name{font-weight:700}
+.desc{font-size:12px;color:var(--muted);margin-top:2px}
+.price{font-size:14px;color:var(--accent-d);margin-top:3px;font-weight:600}
+.tag{display:inline-block;font-size:11px;background:#f6e3bd;color:var(--muted);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:500}
+.tag.warn{background:#fbe0dc;color:var(--red)}
+.plus{position:relative;width:36px;height:36px;border-radius:50%;background:var(--accent);font-size:20px;font-weight:700;flex:none}
+.plus i{position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;font-style:normal;font-size:11px;min-width:18px;height:18px;border-radius:9px;line-height:18px}
+.sold{font-size:13px;color:var(--red);font-weight:700}
+.spacer{height:96px}
+.cartbar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:20}
+.cartbar button{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:612px;margin:0 auto;background:var(--ink);color:#fff;border-radius:14px;padding:14px 18px;font-weight:700;box-shadow:0 6px 20px #0003}
+.cartbar button span:last-child{color:var(--accent)}
+.overlay{position:fixed;inset:0;background:#0007;z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.overlay[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:90vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column}
+.sh-head{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 16px 8px;border-bottom:1px solid var(--line)}
+.sh-head h3{margin:0;font-size:18px}
+.sh-head p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.x{font-size:22px;line-height:1;padding:2px 6px;color:var(--muted)}
+.sh-body{overflow-y:auto;padding:6px 16px 10px;flex:1}
+.sh-foot{padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grp{margin:12px 0}
+.grp>label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;font-size:14px}
+.chip.on{border-color:var(--accent-d);background:#fde7bf;font-weight:700}
+.sel,.note,.pin{width:100%;padding:10px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.sel{margin-bottom:4px}
+.btn{flex:1;background:var(--ink);color:#fff;border-radius:12px;padding:13px;font-weight:700;text-align:center}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.alt{background:#fff;color:var(--ink);border:1.5px solid var(--line);flex:none;padding:13px 16px}
+.hint{width:100%;font-size:13px;color:var(--red)}
+.hint.ok{color:var(--green)}
+.cline{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
+.cline .info .desc{font-size:12px}
+.cline .amt{font-weight:700;min-width:58px;text-align:right}
+.del{color:var(--muted);font-size:13px;padding:4px}
+.sum{display:flex;justify-content:space-between;padding:6px 0;font-size:14px}
+.sum.big{font-size:18px;font-weight:800}
+.sum.muted{color:var(--muted)}
+.ord{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.ord-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-bottom:4px}
+.ord-h b{color:var(--ink);font-size:15px}
+.ol{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0}
+.ol small{display:block;color:var(--muted);font-size:12px}
+.badge{font-size:12px;border-radius:6px;padding:2px 7px;font-weight:700;white-space:nowrap}
+.b-新訂單{background:#fbe0dc;color:var(--red)}
+.b-製作中{background:#fde7bf;color:var(--accent-d)}
+.b-已出餐{background:#dcefe3;color:var(--green)}
+.b-已取消{background:#e8e2d9;color:var(--muted);text-decoration:line-through}
+.ok-big{text-align:center;padding:18px 0 6px}
+.ok-big .tick{width:58px;height:58px;border-radius:50%;background:var(--green);color:#fff;font-size:32px;line-height:58px;margin:0 auto 8px}
+.ok-big .no{font-size:28px;font-weight:800;letter-spacing:1px}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#2b2118ee;color:#fff;padding:9px 16px;border-radius:999px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#toast.err{background:var(--red)}
+.center{padding:60px 20px;text-align:center;color:var(--muted)}
+/* 廚房 */
+.k-top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 6px;gap:8px;flex-wrap:wrap}
+.k-top h1{margin:0;font-size:22px}
+.k-top small{color:var(--muted);font-size:12px}
+.k-tabs{display:flex;gap:6px;margin:6px 0 10px}
+.k-tabs button{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:7px 14px;font-weight:700}
+.k-tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kwrap{max-width:1200px;margin:0 auto;padding:0 14px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;align-items:start}
+.kcard{background:#fff;border:1px solid var(--line);border-left:6px solid var(--red);border-radius:12px;padding:10px 12px}
+.kcard.s-製作中{border-left-color:var(--accent)}
+.kcard.s-已出餐{border-left-color:var(--green);opacity:.75}
+.kcard .acts{display:flex;gap:6px;margin-top:8px}
+.kcard .acts button{flex:1;border-radius:9px;padding:9px;font-weight:700;background:var(--ink);color:#fff}
+.kcard .acts button.ghost{flex:none;background:#fff;color:var(--red);border:1.5px solid #f0c9c3}
+.kcard .acts button.armed{background:var(--red);color:#fff}
+.kl{font-size:15px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.kl b{font-size:16px;margin-right:4px}
+.kl small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.tcard.idle{opacity:.55}
+.tcard h4{margin:0 0 6px;font-size:20px;display:flex;justify-content:space-between}
+.tcard h4 small{font-size:12px;color:var(--muted);font-weight:500}
+.tcard .btn{width:100%;margin-top:8px;padding:10px}
+.tcard .btn.armed{background:var(--red)}
+.sec-t{font-size:14px;color:var(--muted);margin:16px 0 8px;font-weight:700}
+.pinbox{max-width:320px;margin:60px auto;text-align:center}
+.pinbox .btn{width:100%;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="demobar"></div>
+<div id="app"><div class="center">載入中…</div></div>
+<div id="overlay" class="overlay" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<script>
+// ★ 部署 Apps Script 後，把「網頁應用程式」網址貼在這裡；留空 = 示範模式（資料只存在這台裝置）
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxuBMA2Msz5r1DyM6CH6NzKz3alBjeY38TzDx5gOQh73DYuqgcrar7k4ZC6rXpg3DXa/exec';
+
+// ===== 共用核心：網頁與 Apps Script 使用同一份算價邏輯（請勿只改一邊）=====
+const SUGAR_OPTS = ['正常甜', '少糖', '半糖', '微糖', '無糖'];
+const ICE_OPTS = ['正常冰', '少冰', '微冰', '去冰'];
+const SET_DRINK_ID = 'BARLEY';
+const SET_DRINK_NAME = '決明麥茶';
+const ORDER_STATUS = ['新訂單', '製作中', '已出餐', '已取消'];
+
+// 菜單初始資料：ID, 分類, 品名, 熱價, 冰價, 單價, 選項, 含附餐, 剩餘份數(空白=不限), 說明
+// 選項：drink=飲料(冷熱/甜度/冰塊)  hotpot=飯或冬粉+豬或牛  hotpot-veg=飯或冬粉  choice:A|B=擇一
+const MENU_SEED = [
+  ['C01', '咖啡', '美式咖啡（大）', 130, 130, '', 'drink', false, '', ''],
+  ['C02', '咖啡', '維也納咖啡', 160, 170, '', 'drink', false, '', ''],
+  ['C03', '咖啡', '拿鐵', 160, 170, '', 'drink', false, '', ''],
+  ['C04', '咖啡', '摩卡', 180, 190, '', 'drink', false, '', ''],
+  ['C05', '咖啡', '焦糖瑪奇朵', 180, 190, '', 'drink', false, '', ''],
+  ['C06', '咖啡', '漂浮冰咖啡', '', 180, '', 'drink', false, '', ''],
+  ['C07', '咖啡', '西西里咖啡', '', 180, '', 'drink', false, '', ''],
+  ['T01', '茶飲', '台灣小葉紅茶', 100, 100, '', 'drink', false, '', ''],
+  ['T02', '茶飲', '四季春青茶', 100, 100, '', 'drink', false, '', ''],
+  ['T03', '茶飲', '蜂蜜紅茶', 150, 150, '', 'drink', false, '', ''],
+  ['T04', '茶飲', '蜂蜜青茶', 150, 150, '', 'drink', false, '', ''],
+  ['T05', '茶飲', '鮮檸檬紅茶', 150, 150, '', 'drink', false, '', ''],
+  ['T06', '茶飲', '鮮檸檬青茶', 150, 150, '', 'drink', false, '', ''],
+  ['T07', '茶飲', '鮮奶茶', 160, 160, '', 'drink', false, '', ''],
+  ['T08', '茶飲', '鮮奶青', 160, 160, '', 'drink', false, '', ''],
+  ['T09', '茶飲', '冰淇淋紅茶', '', 160, '', 'drink', false, '', ''],
+  ['T10', '茶飲', '焦糖鮮奶茶', 180, 180, '', 'drink', false, '', ''],
+  ['T11', '茶飲', '招牌奶茶', 150, 150, '', 'drink', false, '', ''],
+  ['S01', '特調', '手工梅子茶', 160, 160, '', 'drink', false, '', ''],
+  ['S02', '特調', '手工梅子青茶', 170, 170, '', 'drink', false, '', ''],
+  ['S03', '特調', '蜂蜜檸檬', 180, 180, '', 'drink', false, '', ''],
+  ['S04', '特調', '蜂蜜金桔', 180, 180, '', 'drink', false, '', ''],
+  ['S05', '特調', '蜂蜜金桔檸檬', 190, 190, '', 'drink', false, '', ''],
+  ['S06', '特調', '可可拿鐵', 180, 180, '', 'drink', false, '', ''],
+  ['S07', '特調', 'Skyline特調', '', 200, '', 'drink', false, '', ''],
+  ['S08', '特調', '草莓奶昔', '', 180, '', 'drink', false, '', ''],
+  ['L01', '輕食', '雞腿排三明治', '', '', 280, '', true, '', ''],
+  ['L02', '輕食', '牛肉總匯三明治', '', '', 290, '', true, '', ''],
+  ['L03', '輕食', '鮪魚蛋沙拉三明治', '', '', 260, '', true, '', ''],
+  ['L04', '輕食', '古巴（牛）三明治', '', '', 320, '', true, '', ''],
+  ['L05', '輕食', '古巴（雞）三明治', '', '', 310, '', true, '', ''],
+  ['L06', '輕食', '古巴（豬）三明治', '', '', 310, '', true, '', ''],
+  ['L07', '輕食', '經典培根牛肉堡', '', '', 290, '', true, '', ''],
+  ['L08', '輕食', '勁辣卡拉雞腿堡', '', '', 270, '', true, '', ''],
+  ['J01', '日式餐點', '咖哩唐揚雞', '', '', 330, '', true, '', ''],
+  ['J02', '日式餐點', '咖哩豬排', '', '', 340, '', true, '', ''],
+  ['J03', '日式餐點', '濃起司拉麵', '', '', 225, 'choice:原味|辣味', true, '', ''],
+  ['J04', '日式餐點', '韓式咖哩雞', '', '', 330, '', true, '', ''],
+  ['H01', '鍋物', '韓式泡菜鍋', '', '', 370, 'hotpot', true, '', ''],
+  ['H02', '鍋物', '龍骨白湯鍋', '', '', 390, 'hotpot', true, '', ''],
+  ['H03', '鍋物', '養生藥膳鍋', '', '', 390, 'hotpot', true, '', ''],
+  ['H04', '鍋物', '星州肉骨茶鍋', '', '', 390, 'hotpot', true, '', ''],
+  ['H05', '鍋物', '義式蕃茄鍋', '', '', 370, 'hotpot', true, '', ''],
+  ['H06', '鍋物', '昆布素食鍋', '', '', 360, 'hotpot-veg', true, '', ''],
+  ['A01', '鍋物加點', '白飯/冬粉', '', '', 20, 'choice:白飯|冬粉', false, '', ''],
+  ['A02', '鍋物加點', '豬肉片', '', '', 90, '', false, '', ''],
+  ['A03', '鍋物加點', '牛肉片', '', '', 90, '', false, '', ''],
+  ['A04', '鍋物加點', '金針菇', '', '', 35, '', false, '', ''],
+  ['A05', '鍋物加點', '豆皮', '', '', 35, '', false, '', ''],
+  ['P01', '異國料理', '肉醬德腸義大利麵', '', '', 320, '', true, '', ''],
+  ['P02', '異國料理', '白醬燻雞義大利麵', '', '', 310, '', true, '', ''],
+  ['P03', '異國料理', '青醬海鮮義大利麵', '', '', 350, '', true, '', ''],
+  ['F01', '炸物', '薯薯大亂鬥', '', '', 120, '', false, '', ''],
+  ['F02', '炸物', '雞柳條', '', '', 120, '', false, '', ''],
+  ['F03', '炸物', '地瓜條', '', '', 100, '', false, '', ''],
+  ['F04', '炸物', '甜不辣', '', '', 120, '', false, '', ''],
+  ['F05', '炸物', '煉乳銀絲捲', '', '', 100, '', false, '', ''],
+  ['F06', '炸物', '炸豆腐佐泡菜', '', '', 120, '', false, '', ''],
+  ['F07', '炸物', '炸魚&薯條', '', '', 200, '', false, '', ''],
+  ['F08', '炸物', '炸物拼盤', '', '', 335, '', false, '', ''],
+  ['N01', '小點心', '招牌豆乾', '', '', 100, '', false, '', ''],
+  ['N02', '小點心', '招牌米血', '', '', 100, '', false, '', ''],
+  ['N03', '小點心', '招牌黑輪', '', '', 100, '', false, '', ''],
+  ['N04', '小點心', '鐵板煎餃', '', '', 150, '', false, '', ''],
+  ['N05', '小點心', '蘿蔔糕', '', '', 120, '', false, '', ''],
+  ['N06', '小點心', '泡菜起司抓餅', '', '', 100, '', false, '', ''],
+  ['N07', '小點心', '紐奧良雞翅', '', '', 150, '', false, '', ''],
+  ['D01', '甜點', '水果冰淇淋鬆餅', '', '', 260, '', false, '', ''],
+  ['D02', '甜點', '冰淇淋聖代', '', '', 140, '', false, '', ''],
+  ['D03', '甜點', '丹麥派', '', '', 160, 'choice:蘋果|藍莓', false, '', ''],
+  ['R01', '放鬆療癒', '泡腳（1小時）', '', '', 200, '', true, '', '附藥草包、擦腳巾；有用餐僅收 $150'],
+];
+
+// 設定初始值：項目, 值, 說明
+const SETTINGS_SEED = [
+  ['店名', 'Skyline Cafe', '顯示在點餐頁上方'],
+  ['副標', '天際線景觀咖啡廳', ''],
+  ['每人低消', 200, '只做提醒，不會擋單'],
+  ['換飲品折抵', 30, '主餐附餐麥茶換其他飲品可折抵的金額'],
+  ['泡腳品項ID', 'R01', ''],
+  ['泡腳用餐價', 150, '同桌有點主餐時泡腳的價格'],
+  ['開放點餐', true, '改成 FALSE 就暫停點餐（打烊前1小時可關閉）'],
+  ['管理密碼', '1234', '廚房／櫃台頁使用，請務必修改'],
+  ['點餐網址', '', '點餐網頁的網址（例如 GitHub Pages），桌號表會用它產生 QR code'],
+];
+
+// 桌號初始值：桌號, 區域
+const TABLE_SEED = [
+  ['A1', '1F'], ['A2', '1F'], ['A3', '1F'], ['A4', '1F'], ['A5', '1F'], ['A6', '1F'],
+  ['B1', '2F'], ['B2', '2F'], ['B3', '2F'], ['B4', '2F'],
+];
+
+function toNum(v) { return (v === '' || v == null || isNaN(Number(v))) ? null : Number(v); }
+function toBool(v, dflt) { if (v === '' || v == null) return dflt; return !(v === false || String(v).toUpperCase() === 'FALSE'); }
+
+function seedToItem(r) {
+  return { id: r[0], cat: r[1], name: r[2], hot: toNum(r[3]), cold: toNum(r[4]), price: toNum(r[5]),
+    opt: r[6] || '', meal: !!r[7], stock: toNum(r[8]), on: true, desc: r[9] || '' };
+}
+
+function normSettings(raw) {
+  return {
+    shop: raw['店名'] || 'Skyline Cafe',
+    sub: raw['副標'] || '',
+    minPerPerson: Number(raw['每人低消']) || 0,
+    setDrinkDiscount: Number(raw['換飲品折抵']) || 0,
+    footId: String(raw['泡腳品項ID'] || ''),
+    footMealPrice: toNum(raw['泡腳用餐價']),
+    open: toBool(raw['開放點餐'], true),
+  };
+}
+
+function buildMap(menu) { const m = {}; menu.forEach(function (i) { m[i.id] = i; }); return m; }
+function isDrinkItem(it) { return it.opt === 'drink'; }
+function optChoices(it) { return it.opt && it.opt.indexOf('choice:') === 0 ? it.opt.slice(7).split('|') : null; }
+function drinkTemps(it) { const t = []; if (it.hot != null) t.push('熱'); if (it.cold != null) t.push('冰'); return t; }
+function isSoldOut(it) { return !it.on || (it.stock != null && it.stock <= 0); }
+function needsOptions(it) { return isDrinkItem(it) || it.meal || !!optChoices(it) || it.opt === 'hotpot' || it.opt === 'hotpot-veg'; }
+
+function drinkPrice(it, temp) {
+  const p = temp === '熱' ? it.hot : it.cold;
+  if (p == null) throw new Error(it.name + ' 沒有' + (temp || '') + '飲');
+  return p;
+}
+function checkDrinkOpts(it, o, label) {
+  if (drinkTemps(it).indexOf(o.temp) < 0) throw new Error(label + '：請選擇冷熱');
+  if (SUGAR_OPTS.indexOf(o.sugar) < 0) throw new Error(label + '：請選擇甜度');
+  if (o.temp === '冰' && ICE_OPTS.indexOf(o.ice) < 0) throw new Error(label + '：請選擇冰塊');
+}
+function drinkSpec(o) { return o.temp + (o.temp === '冰' ? '・' + o.ice : '') + '・' + o.sugar; }
+
+// 計算一行的單價與規格；選項不完整會丟出錯誤
+function priceLine(line, map, ctx, st) {
+  const it = map[line.id];
+  if (!it || !it.on) throw new Error('品項已下架：' + (it ? it.name : line.id));
+  const qty = Number(line.qty);
+  if (!(qty >= 1 && qty <= 50 && Math.floor(qty) === qty)) throw new Error(it.name + '：數量不正確');
+  const spec = [];
+  let unit;
+  if (isDrinkItem(it)) {
+    checkDrinkOpts(it, line, it.name);
+    unit = drinkPrice(it, line.temp);
+    spec.push(drinkSpec(line));
+  } else {
+    unit = it.price;
+    if (unit == null) throw new Error(it.name + '：未設定價格');
+    if (it.id === st.footId && ctx.hasMeal && st.footMealPrice != null) { unit = st.footMealPrice; spec.push('用餐價'); }
+  }
+  const ch = optChoices(it);
+  if (ch) {
+    if (ch.indexOf(line.choice) < 0) throw new Error(it.name + '：請選擇' + ch.join('或'));
+    spec.push(line.choice);
+  }
+  if (it.opt === 'hotpot' || it.opt === 'hotpot-veg') {
+    if (['飯', '冬粉'].indexOf(line.staple) < 0) throw new Error(it.name + '：請選擇飯或冬粉');
+    spec.push(line.staple);
+    if (it.opt === 'hotpot') {
+      if (['豬', '牛'].indexOf(line.meat) < 0) throw new Error(it.name + '：請選擇豬或牛');
+      spec.push(line.meat);
+    }
+  }
+  let drinkId = '';
+  if (it.meal) {
+    const sd = line.setDrink || {};
+    if (!sd.id || sd.id === SET_DRINK_ID) {
+      if (['熱', '冰'].indexOf(sd.temp) < 0) throw new Error(it.name + '：請選擇附餐麥茶冷熱');
+      spec.push('附' + SET_DRINK_NAME + '(' + sd.temp + ')');
+    } else {
+      const d = map[sd.id];
+      if (!d || !d.on || !isDrinkItem(d)) throw new Error(it.name + '：附餐飲品不正確');
+      checkDrinkOpts(d, sd, '附餐' + d.name);
+      const add = Math.max(drinkPrice(d, sd.temp) - st.setDrinkDiscount, 0);
+      unit += add;
+      spec.push('附餐換' + d.name + '(' + drinkSpec(sd) + ')+' + add);
+      drinkId = d.id;
+    }
+  }
+  const note = String(line.note || '').trim().slice(0, 60);
+  if (note) spec.push('備註：' + note);
+  return { id: it.id, name: it.name, spec: spec.join('，'), qty: qty, unit: unit, subtotal: unit * qty, drinkId: drinkId };
+}
+
+function lineHasMeal(line, map, st) { const it = map[line.id]; return !!(it && it.meal && it.id !== st.footId); }
+
+// 計算整筆訂單；tableHasMeal = 這桌先前未結帳的訂單是否已有主餐
+function computeOrder(items, map, st, tableHasMeal) {
+  if (!Array.isArray(items) || !items.length) throw new Error('購物車是空的');
+  if (items.length > 60) throw new Error('品項太多，請分次送出');
+  const hasMeal = !!tableHasMeal || items.some(function (l) { return lineHasMeal(l, map, st); });
+  const lines = items.map(function (l) { return priceLine(l, map, { hasMeal: hasMeal }, st); });
+  const total = lines.reduce(function (s, l) { return s + l.subtotal; }, 0);
+  const need = {};
+  lines.forEach(function (l) {
+    need[l.id] = (need[l.id] || 0) + l.qty;
+    if (l.drinkId) need[l.drinkId] = (need[l.drinkId] || 0) + l.qty;
+  });
+  return { lines: lines, total: total, hasMeal: lines.some(function (l, i) { return lineHasMeal(items[i], map, st); }), need: need };
+}
+
+function checkStock(need, map) {
+  Object.keys(need).forEach(function (id) {
+    const it = map[id];
+    if (it.stock != null && it.stock < need[id]) {
+      throw new Error(it.stock <= 0 ? it.name + ' 已售完' : it.name + ' 只剩 ' + it.stock + ' 份');
+    }
+  });
+}
+// ===== 共用核心結束 =====
+
+
+const qs = new URLSearchParams(location.search);
+const DEMO = !SCRIPT_URL || SCRIPT_URL.indexOf('/*') === 0;
+const S = {
+  view: qs.has('kitchen') ? 'kitchen' : 'customer',
+  menu: [], map: {}, st: {}, tables: [],
+  table: (qs.get('table') || '').trim(),
+  people: 0, cart: [], tableInfo: null,
+  sheet: null, draft: null, busy: false, lastOrder: null,
+  kitchen: null, ktab: 'orders', pin: '', seen: null, armed: null,
+};
+if (DEMO && !S.table) S.table = 'A1';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Number(n || 0).toLocaleString('en-US');
+function ss(k, v) {
+  try {
+    if (v === undefined) return JSON.parse(sessionStorage.getItem(k));
+    sessionStorage.setItem(k, JSON.stringify(v));
+  } catch (e) { return null; }
+}
+let toastT;
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = '', err ? 3500 : 1600);
+}
+function ago(iso) {
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : Math.floor(m / 60) + ' 小時前';
+}
+function hhmm(iso) { const d = new Date(iso); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+// ===== 示範模式後端（與 Apps Script 相同規則，資料存在本機）=====
+const Demo = (() => {
+  const KEY = 'skyline-demo-v1';
+  const menu = MENU_SEED.map(seedToItem);
+  const demoStock = { S08: 5, F08: 3, D03: 0 }; // 示範：草莓奶昔剩5、炸物拼盤剩3、丹麥派售完
+  menu.forEach(m => { if (m.id in demoStock) m.stock = demoStock[m.id]; });
+  const raw = {}; SETTINGS_SEED.forEach(r => raw[r[0]] = r[1]);
+  const st = normSettings(raw);
+  const tables = TABLE_SEED.map(r => ({ id: r[0], area: r[1], on: true }));
+  const map = buildMap(menu);
+  let orders = [], items = [];
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d) { orders = d.orders || []; items = d.items || []; menu.forEach(m => { if (d.stock && m.id in d.stock) m.stock = d.stock[m.id]; }); }
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ orders, items, stock: Object.fromEntries(menu.map(m => [m.id, m.stock])) })); } catch (e) {} };
+  const withLines = os => os.map(o => Object.assign({}, o, { lines: items.filter(i => i.no === o.no) }));
+  function summarize(table, os) {
+    const live = os.filter(o => o.status !== '已取消');
+    const people = live.reduce((m, o) => Math.max(m, o.people), 0);
+    return { table, orders: os, total: live.reduce((s, o) => s + o.total, 0), people, minimum: people * st.minPerPerson, hasMeal: live.some(o => o.hasMeal) };
+  }
+  function placeOrder(b) {
+    if (!st.open) throw new Error('目前暫停點餐，請洽櫃檯');
+    if (!tables.some(t => t.on && t.id === b.table)) throw new Error('桌號不正確，請重新掃描桌上的 QR code');
+    const people = Number(b.people);
+    if (!(people >= 1 && people <= 50 && Math.floor(people) === people)) throw new Error('請填寫用餐人數');
+    const tableHasMeal = orders.some(o => o.table === b.table && !o.paid && o.status !== '已取消' && o.hasMeal);
+    const r = computeOrder(b.items, map, st, tableHasMeal);
+    checkStock(r.need, map);
+    Object.keys(r.need).forEach(id => { if (map[id].stock != null) map[id].stock -= r.need[id]; });
+    const d = new Date();
+    const prefix = String(d.getFullYear()).slice(2) + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-';
+    const no = prefix + ('00' + (orders.filter(o => o.no.indexOf(prefix) === 0).length + 1)).slice(-3);
+    orders.push({ no, time: d.toISOString(), table: b.table, people, total: r.total, hasMeal: r.hasMeal, status: '新訂單', paid: false });
+    r.lines.forEach(l => items.push(Object.assign({ no }, l)));
+    save();
+    return { orderNo: no, total: r.total, lines: r.lines };
+  }
+  function setStatus(no, status) {
+    if (ORDER_STATUS.indexOf(status) < 0) throw new Error('狀態不正確');
+    const o = orders.find(x => x.no === no);
+    if (!o) throw new Error('找不到訂單');
+    if (o.status === '已取消') throw new Error('這張單已取消');
+    if (o.paid) throw new Error('這張單已結帳');
+    if (status === '已取消') items.filter(i => i.no === no).forEach(l => {
+      if (map[l.id] && map[l.id].stock != null) map[l.id].stock += l.qty;
+      if (l.drinkId && map[l.drinkId] && map[l.drinkId].stock != null) map[l.drinkId].stock += l.qty;
+    });
+    o.status = status; save();
+    return { no, status };
+  }
+  function checkout(table) {
+    let total = 0, count = 0;
+    orders.filter(o => o.table === table && !o.paid).forEach(o => { o.paid = true; count++; if (o.status !== '已取消') total += o.total; });
+    save();
+    return { table, total, count };
+  }
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const wait = () => new Promise(r => setTimeout(r, 120));
+  return {
+    async get(p) {
+      await wait();
+      if (p.action === 'menu') return clone({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id) });
+      if (p.action === 'table') return clone(summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))));
+      if (p.action === 'orders') {
+        const open = withLines(orders.filter(o => !o.paid));
+        return clone({ orders: open, settings: st, tables: tables.map(t => Object.assign(summarize(t.id, open.filter(o => o.table === t.id)), { orders: undefined, area: t.area })) });
+      }
+      throw new Error('未知的動作');
+    },
+    async post(b) {
+      await wait();
+      if (b.action === 'order') return clone(placeOrder(b));
+      if (b.action === 'status') return setStatus(b.no, b.status);
+      if (b.action === 'checkout') return checkout(b.table);
+      throw new Error('未知的動作');
+    },
+    reset() { try { localStorage.removeItem(KEY); sessionStorage.clear(); } catch (e) {} location.reload(); },
+  };
+})();
+
+async function apiGet(p) {
+  if (DEMO) return Demo.get(p);
+  const r = await fetch(SCRIPT_URL + '?' + new URLSearchParams(p));
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error);
+  return j.data;
+}
+async function apiPost(b) {
+  if (DEMO) return Demo.post(b);
+  const r = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(b) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error);
+  return j.data;
+}
+
+// ===== 資料載入 =====
+async function loadMenu() {
+  const d = await apiGet({ action: 'menu' });
+  S.menu = d.menu; S.map = buildMap(d.menu); S.st = d.settings; S.tables = d.tables;
+}
+async function loadTable() {
+  if (!S.table) return;
+  S.tableInfo = await apiGet({ action: 'table', table: S.table });
+  if (!S.people && S.tableInfo.people) { S.people = S.tableInfo.people; saveCart(); }
+}
+function cartKey() { return 'cart-' + S.table; }
+function saveCart() { ss(cartKey(), { cart: S.cart, people: S.people }); }
+function restoreCart() {
+  const d = ss(cartKey()) || {};
+  S.cart = (d.cart || []).filter(l => S.map[l.id]);
+  S.people = d.people || 0;
+}
+const tableHasMeal = () => !!(S.tableInfo && S.tableInfo.hasMeal);
+const cartHasMeal = () => S.cart.some(l => lineHasMeal(l, S.map, S.st));
+function ctxMeal(extra) { return { hasMeal: tableHasMeal() || cartHasMeal() || (extra ? lineHasMeal(extra, S.map, S.st) : false) }; }
+function cartPriced() {
+  const ctx = ctxMeal();
+  let total = 0, bad = 0;
+  const rows = S.cart.map(l => {
+    try { const p = priceLine(l, S.map, ctx, S.st); total += p.subtotal; return p; }
+    catch (e) { bad++; return { id: l.id, name: (S.map[l.id] || {}).name || l.id, spec: e.message, qty: l.qty, subtotal: 0, err: true }; }
+  });
+  return { rows, total, bad, count: S.cart.reduce((s, l) => s + l.qty, 0) };
+}
+
+// ===== 顧客畫面 =====
+function renderCustomer() {
+  if (!S.tables.includes(S.table)) {
+    $('#app').innerHTML = `<div class="center"><h2>找不到桌號${S.table ? '「' + esc(S.table) + '」' : ''}</h2><p>請重新掃描桌上的 QR code，或洽 1F 櫃檯。</p></div>`;
+    return;
+  }
+  const st = S.st;
+  const cats = [...new Set(S.menu.map(m => m.cat))];
+  const counts = {};
+  S.cart.forEach(l => counts[l.id] = (counts[l.id] || 0) + l.qty);
+  const c = cartPriced();
+  const tInfo = S.tableInfo || { total: 0, orders: [] };
+  $('#app').innerHTML = `<div class="wrap">
+    <header class="top">
+      <div><div class="brand">${esc(st.shop)}</div><div class="sub">${esc(st.sub)}</div></div>
+      <button class="tableTag" data-act="mytable">桌號 <b>${esc(S.table)}</b><span>${tInfo.orders.length ? '本桌已點 ' + money(tInfo.total) : '查看本桌訂單'}</span></button>
+    </header>
+    ${st.open ? '' : '<div class="closed">目前暫停點餐，請洽 1F 櫃檯</div>'}
+    ${peopleRow()}
+    <details class="notice"><summary>用餐注意事項</summary><ul>
+      <li>每人低消 ${money(st.minPerPerson)}，不收服務費</li>
+      <li>假日用餐限時 2.5 小時；禁帶外食飲料</li>
+      <li>最後點餐時間：打烊前 1 小時</li>
+      <li>輕食、日式、鍋物、異國料理、泡腳附決明麥茶，換其他飲品可折抵 ${money(st.setDrinkDiscount)}</li>
+      <li>有用餐者，泡腳僅收 ${money(st.footMealPrice)}（1 小時）</li>
+      <li>加點可直接再掃碼；結帳請至 1F 櫃檯</li>
+    </ul></details>
+    <nav class="tabs">${cats.map((ct, i) => `<button data-act="cat" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
+    <main>${cats.map((ct, i) => `<section class="cat" id="cat-${i}"><h2>${esc(ct)}</h2>${S.menu.filter(m => m.cat === ct).map(m => itemRow(m, counts[m.id])).join('')}</section>`).join('')}</main>
+    <div class="spacer"></div>
+  </div>
+  ${c.count ? `<div class="cartbar"><button data-act="cart"><span>購物車・${c.count} 項</span><span>${money(c.total)} ›</span></button></div>` : ''}`;
+}
+function peopleRow(id) {
+  return `<section class="peopleRow ${id || ''}"><span>用餐人數</span>
+    <div class="stepper"><button data-act="ppl" data-d="-1">−</button><b>${S.people || '—'}</b><button data-act="ppl" data-d="1">＋</button></div>
+    <small>每人低消 ${money(S.st.minPerPerson)}・不收服務費</small></section>`;
+}
+function itemRow(it, count) {
+  const so = isSoldOut(it);
+  const price = isDrinkItem(it)
+    ? [it.hot != null ? '熱 ' + it.hot : '', it.cold != null ? '冰 ' + it.cold : ''].filter(Boolean).join('・')
+    : money(it.price);
+  const tags = [];
+  if (it.meal && it.id !== S.st.footId) tags.push('<span class="tag">附麥茶</span>');
+  if (!so && it.stock != null && it.stock <= 5) tags.push(`<span class="tag warn">剩 ${it.stock} 份</span>`);
+  return `<div class="item ${so ? 'so' : ''}" ${so ? '' : `data-act="add" data-id="${esc(it.id)}"`}>
+    <div class="info"><div class="name">${esc(it.name)}</div>${it.desc ? `<div class="desc">${esc(it.desc)}</div>` : ''}<div class="price">${price}${tags.join('')}</div></div>
+    ${so ? '<span class="sold">售完</span>' : `<span class="plus">${count ? `<i>${count}</i>` : ''}＋</span>`}
+  </div>`;
+}
+
+// ===== 底部面板 =====
+function openSheet(name) { S.sheet = name; $('#sheet').innerHTML = ''; $('#overlay').hidden = false; renderSheet(); }
+function closeSheet() { S.sheet = null; S.draft = null; $('#overlay').hidden = true; document.body.style.overflow = ''; }
+function renderSheet() {
+  if (!S.sheet) return;
+  document.body.style.overflow = 'hidden';
+  const body = $('#sheet .sh-body');
+  const top = body ? body.scrollTop : 0;
+  const html = S.sheet === 'opt' ? sheetOptions() : S.sheet === 'cart' ? sheetCart() : S.sheet === 'done' ? sheetDone() : sheetTable();
+  $('#sheet').innerHTML = html;
+  const nb = $('#sheet .sh-body'); if (nb) nb.scrollTop = top;
+}
+function head(title, sub) { return `<div class="sh-head"><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="關閉">✕</button></div>`; }
+const grp = (label, inner) => `<div class="grp"><label>${label}</label>${inner}</div>`;
+function chips(key, opts, cur, labelFn) {
+  return `<div class="chips">${opts.map(o => `<button class="chip ${o === cur ? 'on' : ''}" data-act="opt" data-k="${key}" data-v="${esc(o)}">${esc(labelFn ? labelFn(o) : o)}</button>`).join('')}</div>`;
+}
+
+function openOptions(id) {
+  const it = S.map[id];
+  const d = { id, qty: 1, note: '' };
+  if (isDrinkItem(it)) { const t = drinkTemps(it); d.temp = t.includes('冰') ? '冰' : t[0]; d.sugar = '正常甜'; d.ice = '正常冰'; }
+  if (it.meal) d.setDrink = { id: SET_DRINK_ID, temp: '冰', sugar: '正常甜', ice: '正常冰' };
+  S.draft = d;
+  openSheet('opt');
+}
+function sheetOptions() {
+  const d = S.draft, it = S.map[d.id], st = S.st;
+  let b = '';
+  if (isDrinkItem(it)) {
+    b += grp('冷熱', chips('temp', drinkTemps(it), d.temp, t => t + ' ' + money(drinkPrice(it, t))));
+    if (d.temp === '冰') b += grp('冰塊', chips('ice', ICE_OPTS, d.ice));
+    b += grp('甜度', chips('sugar', SUGAR_OPTS, d.sugar));
+  }
+  const ch = optChoices(it);
+  if (ch) b += grp('請選擇', chips('choice', ch, d.choice));
+  if (it.opt === 'hotpot' || it.opt === 'hotpot-veg') b += grp('主食', chips('staple', ['飯', '冬粉'], d.staple));
+  if (it.opt === 'hotpot') b += grp('肉品', chips('meat', ['豬', '牛'], d.meat));
+  if (it.meal) {
+    const sd = d.setDrink, changed = sd.id !== SET_DRINK_ID;
+    const mode = changed ? 'swap' : sd.temp === '熱' ? 'hot' : 'cold';
+    b += grp('附餐飲料', chips('sdmode', ['cold', 'hot', 'swap'], mode, o => o === 'cold' ? '決明麥茶（冰）' : o === 'hot' ? '決明麥茶（熱）' : `換其他飲品（折 ${money(st.setDrinkDiscount)}）`));
+    if (changed) {
+      const drinks = S.menu.filter(m => isDrinkItem(m) && !isSoldOut(m));
+      b += `<select class="sel" data-k="sdid"><option value="">選擇要換的飲品…</option>${drinks.map(m => {
+        const low = Math.min(...drinkTemps(m).map(t => drinkPrice(m, t)));
+        return `<option value="${esc(m.id)}" ${m.id === sd.id ? 'selected' : ''}>${esc(m.name)}（補 ${money(Math.max(low - st.setDrinkDiscount, 0))} 起）</option>`;
+      }).join('')}</select>`;
+      const dd = S.map[sd.id];
+      if (dd) {
+        b += grp('飲品冷熱', chips('sdtemp', drinkTemps(dd), sd.temp, t => t + ' 補' + money(Math.max(drinkPrice(dd, t) - st.setDrinkDiscount, 0))));
+        if (sd.temp === '冰') b += grp('飲品冰塊', chips('sdice', ICE_OPTS, sd.ice));
+        b += grp('飲品甜度', chips('sdsugar', SUGAR_OPTS, sd.sugar));
+      }
+    }
+  }
+  b += grp('備註（選填）', `<input class="note" data-k="note" maxlength="60" placeholder="例如：醬分開、不要香菜" value="${esc(d.note)}">`);
+  let unit = null, err = '';
+  try { unit = priceLine(d, S.map, ctxMeal(d), st).unit; } catch (e) { err = e.message.replace(/^[^：]*：/, ''); }
+  const base = isDrinkItem(it) ? '' : money(it.id === st.footId && ctxMeal(d).hasMeal ? st.footMealPrice : it.price);
+  return head(esc(it.name), [base, it.desc ? esc(it.desc) : ''].filter(Boolean).join('・'))
+    + `<div class="sh-body">${b}</div>
+    <div class="sh-foot">
+      ${err ? `<div class="hint">${esc(err)}</div>` : ''}
+      <div class="stepper"><button data-act="dqty" data-d="-1">−</button><b>${d.qty}</b><button data-act="dqty" data-d="1">＋</button></div>
+      <button class="btn" data-act="adddraft" ${err ? 'disabled' : ''}>加入購物車${unit != null ? '・' + money(unit * d.qty) : ''}</button>
+    </div>`;
+}
+function setOpt(k, v) {
+  const d = S.draft, sd = d.setDrink;
+  if (k === 'sdmode') {
+    if (v === 'swap') { if (sd.id === SET_DRINK_ID) sd.id = ''; }
+    else { sd.id = SET_DRINK_ID; sd.temp = v === 'hot' ? '熱' : '冰'; }
+  } else if (k === 'sdid') {
+    sd.id = v;
+    const dd = S.map[v];
+    if (dd && !drinkTemps(dd).includes(sd.temp)) sd.temp = drinkTemps(dd)[0];
+  } else if (k === 'sdtemp') sd.temp = v;
+  else if (k === 'sdice') sd.ice = v;
+  else if (k === 'sdsugar') sd.sugar = v;
+  else d[k] = v;
+  renderSheet();
+}
+function sameLine(a, b) {
+  const strip = l => JSON.stringify(Object.assign({}, l, { qty: 0 }));
+  return strip(a) === strip(b);
+}
+function addLine(line) {
+  const hit = S.cart.find(l => sameLine(l, line));
+  if (hit) hit.qty = Math.min(50, hit.qty + line.qty); else S.cart.push(line);
+  saveCart();
+}
+function addSimple(id) {
+  addLine({ id, qty: 1 });
+  toast('已加入 ' + S.map[id].name);
+  render();
+}
+
+function sheetCart() {
+  const c = cartPriced(), st = S.st;
+  const tInfo = S.tableInfo || { total: 0, orders: [] };
+  const minimum = S.people * st.minPerPerson;
+  const after = tInfo.total + c.total;
+  let hint = '';
+  if (!S.people) hint = '<div class="hint">請先選擇用餐人數</div>';
+  else if (after < minimum) hint = `<div class="hint">本桌低消 ${money(minimum)}，目前合計 ${money(after)}，還差 ${money(minimum - after)}</div>`;
+  else hint = `<div class="hint ok">已達本桌低消 ${money(minimum)}</div>`;
+  const rows = c.rows.map((r, i) => `<div class="cline">
+      <div class="info"><div class="name">${esc(r.name)}</div>${r.spec ? `<div class="desc" ${r.err ? 'style="color:var(--red)"' : ''}>${esc(r.spec)}</div>` : ''}</div>
+      <div class="stepper"><button data-act="cqty" data-i="${i}" data-d="-1">−</button><b>${r.qty}</b><button data-act="cqty" data-i="${i}" data-d="1">＋</button></div>
+      <div class="amt">${r.err ? '—' : money(r.subtotal)}</div>
+    </div>`).join('');
+  return head('購物車', '桌號 ' + esc(S.table))
+    + `<div class="sh-body">
+      ${rows || '<div class="center">購物車是空的</div>'}
+      <div class="sum big"><span>這次合計</span><span>${money(c.total)}</span></div>
+      ${tInfo.orders.length ? `<div class="sum muted"><span>本桌之前已點</span><span>${money(tInfo.total)}</span></div>` : ''}
+      ${peopleRow(S.people ? '' : 'need')}
+    </div>
+    <div class="sh-foot">${hint}
+      <button class="btn alt" data-act="close">繼續點</button>
+      <button class="btn" data-act="submit" ${!c.count || c.bad || !S.people || !st.open || S.busy ? 'disabled' : ''}>${S.busy ? '送出中…' : st.open ? '確認送出' : '暫停點餐'}</button>
+    </div>`;
+}
+async function submitOrder() {
+  if (S.busy) return;
+  S.busy = true; renderSheet();
+  try {
+    const res = await apiPost({ action: 'order', table: S.table, people: S.people, items: S.cart });
+    S.cart = []; saveCart();
+    S.lastOrder = res;
+    S.busy = false;
+    await Promise.all([loadMenu(), loadTable()]).catch(() => {});
+    render();
+    openSheet('done');
+  } catch (e) {
+    S.busy = false;
+    toast(e.message, true);
+    await loadMenu().catch(() => {});
+    render(); renderSheet();
+  }
+}
+function sheetDone() {
+  const o = S.lastOrder;
+  return head('訂單已送出', '')
+    + `<div class="sh-body">
+      <div class="ok-big"><div class="tick">✓</div><div>單號</div><div class="no">${esc(o.orderNo)}</div><p style="color:var(--muted)">餐點製作完成後會送到桌號 ${esc(S.table)}</p></div>
+      ${o.lines.map(l => `<div class="ol"><span>${l.qty} × ${esc(l.name)}<small>${esc(l.spec)}</small></span><span>${money(l.subtotal)}</span></div>`).join('')}
+      <div class="sum big"><span>這次合計</span><span>${money(o.total)}</span></div>
+      <p style="font-size:13px;color:var(--muted)">要加點可以直接回菜單繼續點；結帳請至 1F 櫃檯。</p>
+    </div>
+    <div class="sh-foot"><button class="btn" data-act="close">回菜單</button></div>`;
+}
+function sheetTable() {
+  const t = S.tableInfo || { orders: [], total: 0, people: 0, minimum: 0 };
+  const list = t.orders.slice().reverse().map(o => `<div class="ord">
+      <div class="ord-h"><span><b>${esc(o.no)}</b>・${hhmm(o.time)}</span><span class="badge b-${esc(o.status)}">${esc(o.status)}</span></div>
+      ${o.lines.map(l => `<div class="ol"><span>${l.qty} × ${esc(l.name)}<small>${esc(l.spec)}</small></span><span>${money(l.subtotal)}</span></div>`).join('')}
+    </div>`).join('');
+  const due = Math.max(t.total, t.minimum);
+  return head('桌號 ' + esc(S.table) + ' 的訂單', '尚未結帳的訂單')
+    + `<div class="sh-body">
+      ${list || '<div class="center">這桌還沒有點餐</div>'}
+      ${t.orders.length ? `<div class="sum big"><span>目前合計</span><span>${money(t.total)}</span></div>
+      <div class="sum muted"><span>低消（${t.people} 人 × ${money(S.st.minPerPerson)}）</span><span>${money(t.minimum)}</span></div>
+      ${due > t.total ? `<div class="hint">未達低消，結帳時以 ${money(due)} 計</div>` : ''}` : ''}
+      <p style="font-size:13px;color:var(--muted)">結帳請至 1F 櫃檯。</p>
+    </div>
+    <div class="sh-foot"><button class="btn alt" data-act="refreshTable">重新整理</button><button class="btn" data-act="close">回菜單</button></div>`;
+}
+
+// ===== 廚房／櫃台 =====
+let beepCtx;
+function beep() {
+  try {
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25].forEach(t => {
+      const o = beepCtx.createOscillator(), g = beepCtx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(beepCtx.destination);
+      g.gain.setValueAtTime(0.25, beepCtx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, beepCtx.currentTime + t + 0.2);
+      o.start(beepCtx.currentTime + t); o.stop(beepCtx.currentTime + t + 0.2);
+    });
+  } catch (e) {}
+}
+async function loadKitchen() {
+  const k = await apiGet({ action: 'orders', pin: S.pin });
+  const nos = k.orders.filter(o => o.status === '新訂單').map(o => o.no);
+  if (S.seen && nos.some(n => !S.seen.includes(n))) { beep(); toast('有新訂單！'); }
+  S.seen = k.orders.map(o => o.no);
+  S.kitchen = k;
+}
+function renderKitchen() {
+  if (!DEMO && !S.pin) {
+    $('#app').innerHTML = `<div class="pinbox"><h2>廚房／櫃台</h2><p style="color:var(--muted)">請輸入管理密碼</p>
+      <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" data-act="pin">進入</button></div>`;
+    return;
+  }
+  const k = S.kitchen;
+  if (!k) { $('#app').innerHTML = '<div class="center">載入中…</div>'; return; }
+  const active = k.orders.filter(o => o.status === '新訂單' || o.status === '製作中').sort((a, b) => a.time < b.time ? -1 : 1);
+  const done = k.orders.filter(o => o.status === '已出餐').sort((a, b) => a.time < b.time ? 1 : -1);
+  const busyTables = k.tables.filter(t => t.total > 0 || t.people > 0).length;
+  let body;
+  if (S.ktab === 'orders') {
+    body = (active.length ? `<div class="grid">${active.map(kcard).join('')}</div>` : '<div class="center">目前沒有待處理的訂單</div>')
+      + (done.length ? `<div class="sec-t">已出餐（未結帳）</div><div class="grid">${done.map(kcard).join('')}</div>` : '');
+  } else {
+    body = `<div class="grid">${k.tables.map(tcard).join('')}</div>`;
+  }
+  $('#app').innerHTML = `<div class="kwrap">
+    <div class="k-top"><div><h1>廚房／櫃台</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴</small></div>
+      ${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div>
+    <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
+      <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button></div>
+    ${body}</div>`;
+}
+function armBtn(key, label, armedLabel, cls) {
+  const on = S.armed === key;
+  return `<button class="${cls || ''} ${on ? 'armed' : ''}" data-act="arm" data-key="${esc(key)}">${on ? armedLabel : label}</button>`;
+}
+function kcard(o) {
+  let acts = '';
+  if (o.status === '新訂單') acts = `<button data-act="kst" data-no="${esc(o.no)}" data-v="製作中">開始製作</button>${armBtn('cancel:' + o.no, '取消', '確定取消？', 'ghost')}`;
+  else if (o.status === '製作中') acts = `<button data-act="kst" data-no="${esc(o.no)}" data-v="已出餐">已出餐</button>${armBtn('cancel:' + o.no, '取消', '確定取消？', 'ghost')}`;
+  return `<div class="kcard s-${esc(o.status)}">
+    <div class="ord-h"><span><b>桌 ${esc(o.table)}</b>・${o.people} 人・#${esc(o.no.slice(-3))}</span><span>${hhmm(o.time)}・${ago(o.time)}</span></div>
+    ${o.lines.map(l => `<div class="kl"><b>${l.qty}×</b>${esc(l.name)}${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</div>`).join('')}
+    <div class="ord-h" style="margin-top:6px"><span class="badge b-${esc(o.status)}">${esc(o.status)}</span><span>${money(o.total)}</span></div>
+    ${acts ? `<div class="acts">${acts}</div>` : ''}
+  </div>`;
+}
+function tcard(t) {
+  const idle = !t.total && !t.people;
+  const due = Math.max(t.total, t.minimum);
+  return `<div class="tcard ${idle ? 'idle' : ''}">
+    <h4>${esc(t.table)} <small>${esc(t.area || '')}</small></h4>
+    ${idle ? '<div style="color:var(--muted);font-size:14px">空桌</div>' : `
+      <div class="sum"><span>人數</span><span>${t.people} 人</span></div>
+      <div class="sum"><span>已點金額</span><span>${money(t.total)}</span></div>
+      <div class="sum muted"><span>低消</span><span>${money(t.minimum)}</span></div>
+      <div class="sum big"><span>應收</span><span>${money(due)}</span></div>
+      ${due > t.total ? `<div class="hint">未達低消，補差 ${money(due - t.total)}</div>` : ''}
+      ${armBtn('pay:' + t.table, '結帳', '確認收款 ' + money(due) + '？', 'btn')}`}
+  </div>`;
+}
+async function kAction(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); await loadKitchen(); }
+  catch (e) { toast(e.message, true); if (/密碼/.test(e.message)) { S.pin = ''; ss('pin', ''); } }
+  S.armed = null; render();
+}
+
+// ===== 共用 =====
+function render() {
+  if (S.view === 'kitchen') renderKitchen(); else renderCustomer();
+  renderDemoBar();
+}
+function renderDemoBar() {
+  if (!DEMO) return;
+  document.body.classList.add('has-demo');
+  $('#demobar').innerHTML = `<div class="demobar"><b>示範</b>
+    ${S.view === 'customer' ? `<select data-k="demotable">${(S.tables.length ? S.tables : [S.table]).map(t => `<option value="${esc(t)}" ${t === S.table ? 'selected' : ''}>桌 ${esc(t)}</option>`).join('')}</select>` : ''}
+    <button class="${S.view === 'customer' ? 'on' : ''}" data-act="view" data-v="customer">顧客</button>
+    <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">廚房／櫃台</button>
+    <button class="rst" data-act="demoreset">清除</button></div>`;
+  document.documentElement.style.setProperty('--dbh', $('#demobar').offsetHeight + 'px');
+}
+let poll;
+function startPolling() {
+  clearInterval(poll);
+  if (S.view !== 'kitchen') return;
+  poll = setInterval(async () => {
+    if (!DEMO && !S.pin) return;
+    try { await loadKitchen(); if (!S.armed) render(); } catch (e) {}
+  }, DEMO ? 2000 : 8000);
+}
+async function switchView(v) {
+  S.view = v; closeSheet();
+  try {
+    if (v === 'kitchen') { if (DEMO || S.pin) await loadKitchen(); }
+    else { await loadMenu(); restoreCart(); await loadTable(); }
+  } catch (e) { toast(e.message, true); }
+  render(); startPolling(); window.scrollTo(0, 0);
+}
+
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) { if (e.target.id === 'overlay' && S.sheet !== 'done') closeSheet(); return; }
+  const a = el.dataset.act;
+  if (a === 'add') { const it = S.map[el.dataset.id]; if (!S.st.open) return toast('目前暫停點餐', true); needsOptions(it) ? openOptions(it.id) : addSimple(it.id); }
+  else if (a === 'cat') { const sec = document.getElementById('cat-' + el.dataset.i); if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - (DEMO ? 90 : 52), behavior: 'smooth' }); }
+  else if (a === 'ppl') { S.people = Math.max(0, Math.min(50, (S.people || 0) + Number(el.dataset.d))); saveCart(); render(); renderSheet(); }
+  else if (a === 'close') { closeSheet(); render(); }
+  else if (a === 'opt') setOpt(el.dataset.k, el.dataset.v);
+  else if (a === 'dqty') { S.draft.qty = Math.max(1, Math.min(50, S.draft.qty + Number(el.dataset.d))); renderSheet(); }
+  else if (a === 'adddraft') { const name = S.map[S.draft.id].name; addLine(JSON.parse(JSON.stringify(S.draft))); closeSheet(); render(); toast('已加入 ' + name); }
+  else if (a === 'cart') { openSheet('cart'); try { await Promise.all([loadMenu(), loadTable()]); renderSheet(); } catch (err) {} }
+  else if (a === 'cqty') {
+    const l = S.cart[Number(el.dataset.i)];
+    l.qty += Number(el.dataset.d);
+    if (l.qty <= 0) S.cart.splice(Number(el.dataset.i), 1);
+    if (l.qty > 50) l.qty = 50;
+    saveCart(); render();
+    if (!S.cart.length) closeSheet(); else renderSheet();
+  }
+  else if (a === 'submit') submitOrder();
+  else if (a === 'mytable') { openSheet('table'); try { await loadTable(); renderSheet(); } catch (err) {} }
+  else if (a === 'refreshTable') { try { await loadTable(); renderSheet(); toast('已更新'); } catch (err) { toast(err.message, true); } }
+  else if (a === 'view') switchView(el.dataset.v);
+  else if (a === 'demoreset') Demo.reset();
+  else if (a === 'ktab') { S.ktab = el.dataset.v; render(); }
+  else if (a === 'kst') kAction(() => apiPost({ action: 'status', pin: S.pin, no: el.dataset.no, status: el.dataset.v }), el.dataset.v === '已出餐' ? '已出餐' : '');
+  else if (a === 'arm') {
+    const key = el.dataset.key;
+    if (S.armed !== key) { S.armed = key; render(); setTimeout(() => { if (S.armed === key) { S.armed = null; render(); } }, 4000); return; }
+    const [kind, val] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    if (kind === 'cancel') kAction(() => apiPost({ action: 'status', pin: S.pin, no: val, status: '已取消' }), '已取消，庫存已加回');
+    else kAction(async () => { const r = await apiPost({ action: 'checkout', pin: S.pin, table: val }); }, '桌號 ' + val + ' 已結帳');
+  }
+  else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
+  else if (a === 'logout') { S.pin = ''; ss('pin', ''); S.kitchen = null; render(); }
+});
+document.addEventListener('input', e => { if (e.target.dataset.k === 'note' && S.draft) S.draft.note = e.target.value; });
+document.addEventListener('change', async e => {
+  const k = e.target.dataset.k;
+  if (k === 'sdid') setOpt('sdid', e.target.value);
+  if (k === 'demotable') { S.table = e.target.value; restoreCart(); S.tableInfo = null; try { await loadTable(); } catch (err) {} render(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('[data-act="pin"]').click(); });
+
+(async function init() {
+  renderDemoBar();
+  try {
+    if (S.view === 'kitchen') {
+      S.pin = ss('pin') || '';
+      if (DEMO || S.pin) { try { await loadKitchen(); } catch (e) { S.pin = ''; toast(e.message, true); } }
+    } else {
+      await loadMenu();
+      restoreCart();
+      await loadTable();
+    }
+    render();
+    startPolling();
+  } catch (e) {
+    $('#app').innerHTML = `<div class="center"><h2>連線失敗</h2><p>${esc(e.message)}</p><p>請重新整理，或洽 1F 櫃檯。</p></div>`;
+  }
+})();
+</script>
+</body>
+</html>
