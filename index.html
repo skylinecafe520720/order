@@ -144,6 +144,37 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lang button{padding:4px 10px;font-size:13px;font-weight:700;color:var(--muted)}
 .lang button.on{background:var(--ink);color:#fff}
 .tabs button.on{background:var(--ink);color:#fff}
+.rep{max-width:960px}
+.msel{width:auto;padding:9px 10px}
+.rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0}
+.rcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rcard span{display:block;font-size:13px;color:var(--muted);font-weight:700}
+.rcard b{display:block;font-size:24px;margin-top:4px}
+.rcard small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.rsec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.rsec h2{margin:0 0 8px;font-size:17px}
+.rchart{width:100%;height:auto;display:block}
+.rchart .ax{font-size:17px;fill:var(--muted)}
+.rchart .ax.we{fill:var(--red);font-weight:700}
+.rlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:4px}
+.rlegend i,.pie li i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rbest{margin-left:auto;color:var(--ink);font-weight:700}
+.rtable{width:100%;border-collapse:collapse;font-size:14px}
+.rtable th{text-align:left;color:var(--muted);font-size:12px;font-weight:700;padding:6px 4px;border-bottom:1.5px solid var(--line)}
+.rtable td{padding:7px 4px;border-bottom:1px dashed var(--line)}
+.rtable th:nth-child(n+3),.rtable td:nth-child(n+3){text-align:right;white-space:nowrap}
+.rtable td:first-child{color:var(--muted);width:24px}
+.rtwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.rtwo .rsec{margin:0}
+.pie{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.pie svg{width:150px;height:150px;flex:none}
+.pie ul{list-style:none;margin:0;padding:0;flex:1;min-width:150px;font-size:13px}
+.pie li{display:flex;align-items:center;gap:4px;padding:3px 0}
+.pie li span{flex:1}
+.pie li b{font-weight:600}
+.pie li em{font-style:normal;color:var(--muted);width:38px;text-align:right}
+.rempty{color:var(--muted);padding:20px 0;text-align:center}
+.rnote{font-size:12px;color:var(--muted);line-height:1.6;margin:8px 2px}
 .sndbar{display:block;width:100%;margin:4px 0 10px;padding:14px;border-radius:14px;background:var(--red);color:#fff;font-size:20px;font-weight:800;text-align:center;animation:sndp 1.4s ease-in-out infinite}
 .sndbar small{display:block;font-size:13px;font-weight:500;margin-top:4px;opacity:.9}
 @keyframes sndp{50%{opacity:.75}}
@@ -412,6 +443,61 @@ function checkStock(need, map) {
     }
   });
 }
+// ===== 月報表（網頁示範與 Apps Script 共用）=====
+// d.orders: [{no, day:'yyyy-MM-dd', status, people, total}]
+// d.items: [{no, id, name, qty, subtotal}]
+// d.checkouts: [{day, table, people, total, minimum, due, lang}]
+// d.open: [{table, total}] 目前還沒結帳的桌
+function buildReport(ym, d, menuMap) {
+  const inM = function (x) { return String(x.day).slice(0, 7) === ym; };
+  const months = {};
+  d.orders.forEach(function (o) { months[String(o.day).slice(0, 7)] = 1; });
+  d.checkouts.forEach(function (c) { months[String(c.day).slice(0, 7)] = 1; });
+  months[ym] = 1;
+  const orders = d.orders.filter(inM), live = orders.filter(function (o) { return o.status !== '已取消'; });
+  const liveNo = {};
+  live.forEach(function (o) { liveNo[o.no] = 1; });
+  const cks = d.checkouts.filter(inM);
+  const revenue = cks.reduce(function (s, c) { return s + c.due; }, 0);
+  const guests = cks.reduce(function (s, c) { return s + c.people; }, 0);
+  const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+  const nDays = new Date(y, m, 0).getDate();
+  const daily = [];
+  for (let i = 1; i <= nDays; i++) {
+    const day = ym + '-' + ('0' + i).slice(-2);
+    daily.push({ day: day, dow: new Date(y, m - 1, i).getDay(), revenue: 0, tables: 0 });
+  }
+  cks.forEach(function (c) { const x = daily[Number(String(c.day).slice(8, 10)) - 1]; if (x) { x.revenue += c.due; x.tables++; } });
+  const items = {}, cats = {};
+  d.items.forEach(function (l) {
+    if (!liveNo[l.no]) return;
+    const k = l.id || l.name;
+    if (!items[k]) items[k] = { id: l.id, name: l.name, qty: 0, amount: 0 };
+    items[k].qty += l.qty; items[k].amount += l.subtotal;
+    const cat = (menuMap[l.id] && menuMap[l.id].cat) || '其他';
+    cats[cat] = (cats[cat] || 0) + l.subtotal;
+  });
+  const topUp = cks.reduce(function (s, c) { return s + Math.max(0, c.due - c.total); }, 0);
+  const catList = Object.keys(cats).map(function (k) { return { name: k, amount: cats[k] }; })
+    .sort(function (a, b) { return b.amount - a.amount; });
+  if (topUp > 0) catList.push({ name: '低消補差', amount: topUp });
+  const langs = { zh: 0, vi: 0, en: 0 };
+  cks.forEach(function (c) { langs[langs[c.lang] != null ? c.lang : 'zh']++; });
+  const open = d.open || [];
+  return {
+    ym: ym, months: Object.keys(months).sort().reverse(),
+    revenue: revenue, tables: cks.length, guests: guests,
+    orders: live.length, cancelled: orders.length - live.length,
+    avgTable: cks.length ? Math.round(revenue / cks.length) : 0,
+    avgPerson: guests ? Math.round(revenue / guests) : 0,
+    daily: daily,
+    top: Object.keys(items).map(function (k) { return items[k]; })
+      .sort(function (a, b) { return b.qty - a.qty || b.amount - a.amount; }).slice(0, 10),
+    cats: catList, langs: langs,
+    open: { tables: open.length, amount: open.reduce(function (s, o) { return s + o.total; }, 0) },
+  };
+}
+
 // ===== 多語言（中／越／英）=====
 // 品項翻譯初始值：[越文, 英文]。試算表「越文品名／英文品名」有填時以試算表為準
 const I18N_ITEMS = {
@@ -467,7 +553,8 @@ const I18N_CATS = {
 const qs = new URLSearchParams(location.search);
 const DEMO = !SCRIPT_URL || SCRIPT_URL.indexOf('/*') === 0;
 const S = {
-  view: qs.has('admin') ? 'admin' : qs.has('kitchen') ? 'kitchen' : 'customer',
+  view: qs.has('report') ? 'report' : qs.has('admin') ? 'admin' : qs.has('kitchen') ? 'kitchen' : 'customer',
+  report: null, reportErr: '',
   menu: [], map: {}, st: {}, tables: [],
   table: (qs.get('table') || '').trim(),
   people: 0, cart: [], tableInfo: null,
@@ -514,12 +601,12 @@ const Demo = (() => {
   const st = normSettings(raw);
   const tables = TABLE_SEED.map(r => ({ id: r[0], area: r[1], on: true }));
   const map = buildMap(menu);
-  let orders = [], items = [];
+  let orders = [], items = [], checkouts = [];
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    if (d) { orders = d.orders || []; items = d.items || []; if (d.mq) st.marquee = d.mq; menu.forEach(m => { if (d.stock && m.id in d.stock) m.stock = d.stock[m.id]; }); }
+    if (d) { orders = d.orders || []; items = d.items || []; if (d.mq) st.marquee = d.mq; checkouts = d.checkouts || []; menu.forEach(m => { if (d.stock && m.id in d.stock) m.stock = d.stock[m.id]; }); }
   } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ orders, items, mq: st.marquee, stock: Object.fromEntries(menu.map(m => [m.id, m.stock])) })); } catch (e) {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ orders, items, checkouts, mq: st.marquee, stock: Object.fromEntries(menu.map(m => [m.id, m.stock])) })); } catch (e) {} };
   const withLines = os => os.map(o => Object.assign({}, o, { lines: items.filter(i => i.no === o.no) }));
   function summarize(table, os) {
     const live = os.filter(o => o.status !== '已取消');
@@ -559,7 +646,13 @@ const Demo = (() => {
   }
   function checkout(table) {
     let total = 0, count = 0;
-    orders.filter(o => o.table === table && !o.paid).forEach(o => { o.paid = true; count++; if (o.status !== '已取消') total += o.total; });
+    const list = orders.filter(o => o.table === table && !o.paid);
+    list.forEach(o => { o.paid = true; count++; if (o.status !== '已取消') total += o.total; });
+    const live = list.filter(o => o.status !== '已取消');
+    if (live.length) {
+      const people = live.reduce((m, o) => Math.max(m, o.people), 0), minimum = people * st.minPerPerson;
+      checkouts.push({ time: new Date().toISOString(), table, people, total, minimum, due: Math.max(total, minimum), lang: live[0].lang || 'zh' });
+    }
     save();
     return { table, total, count };
   }
@@ -570,6 +663,18 @@ const Demo = (() => {
       await wait();
       if (p.action === 'menu') return clone({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id) });
       if (p.action === 'table') return clone(summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))));
+      if (p.action === 'report') {
+        const day = iso => { const d = new Date(iso); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+        const ym = /^\d{4}-\d{2}$/.test(p.ym || '') ? p.ym : day(new Date().toISOString()).slice(0, 7);
+        const openT = {};
+        orders.forEach(o => { if (!o.paid && o.status !== '已取消') openT[o.table] = (openT[o.table] || 0) + o.total; });
+        return clone(buildReport(ym, {
+          orders: orders.map(o => ({ no: o.no, day: day(o.time), status: o.status, people: o.people, total: o.total })),
+          items: items.map(l => ({ no: l.no, id: l.id, name: l.name, qty: l.qty, subtotal: l.subtotal })),
+          checkouts: checkouts.map(c => Object.assign({ day: day(c.time) }, c)),
+          open: Object.keys(openT).map(k => ({ table: k, total: openT[k] })),
+        }, map));
+      }
       if (p.action === 'orders') {
         const open = withLines(orders.filter(o => !o.paid));
         return clone({ orders: open.filter(o => !o.deleted), settings: st, tables: tables.map(t => Object.assign(summarize(t.id, open.filter(o => o.table === t.id)), { orders: undefined, area: t.area })) });
@@ -1096,7 +1201,7 @@ function renderKitchen() {
   }
   $('#app').innerHTML = `<div class="kwrap">
     <div class="k-top"><div><h1>廚房／櫃台</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
-      <div style="display:flex;gap:6px"><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+      <div style="display:flex;gap:6px"><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
     <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
       <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button>
@@ -1545,9 +1650,109 @@ async function savePhoto(id, data, msg) {
   S.upId = null; S.urlId = null; S.armed = null; render();
 }
 
+// ===== 月報表 =====
+const PIE_COLORS = ['#C69C6D', '#3D352E', '#A85D4C', '#7A8B6F', '#4A6E95', '#D9B98F', '#8C6A40', '#B9AFA4'];
+async function loadReport(ym) {
+  S.report = null; S.reportErr = ''; render();
+  try { S.report = await apiGet({ action: 'report', pin: S.pin, ym: ym || '' }); }
+  catch (e) { S.reportErr = e.message; if (/密碼/.test(e.message)) { S.pin = ''; ss('pin', ''); } }
+  render();
+}
+function niceMax(v) {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+function shortMoney(n) { return n >= 10000 ? (Math.round(n / 100) / 10) + '萬' : n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : String(n); }
+function dailyChart(daily) {
+  const W = 640, H = 250, L = 58, R = 8, T = 16, B = 38, pw = W - L - R, ph = H - T - B;
+  const max = niceMax(Math.max(...daily.map(d => d.revenue)));
+  const bw = pw / daily.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="rchart" role="img" aria-label="每日營業額長條圖">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, y = T + ph - ph * i / 4;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#E8DFD2" stroke-width="1"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="ax">${shortMoney(v)}</text>`;
+  }
+  daily.forEach((d, i) => {
+    const h = d.revenue ? Math.max(2, ph * d.revenue / max) : 0, x = L + i * bw + bw * 0.15, we = d.dow === 0 || d.dow === 6;
+    if (h) s += `<rect x="${x.toFixed(1)}" y="${(T + ph - h).toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${we ? '#A85D4C' : '#C69C6D'}"><title>${d.day.slice(5).replace('-', '/')}（${'日一二三四五六'[d.dow]}）${money(d.revenue)}・${d.tables} 桌</title></rect>`;
+    const n = i + 1;
+    if (n === 1 || n % 5 === 0 || n === daily.length) s += `<text x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="ax${we ? ' we' : ''}">${n}</text>`;
+  });
+  return s + '</svg>';
+}
+function pieChart(rows, label) {
+  const total = rows.reduce((s, r) => s + r.value, 0);
+  if (!total) return '<div class="rempty">本月還沒有資料</div>';
+  const C = 80, Rr = 70, r0 = 42;
+  let a0 = -Math.PI / 2, paths = '';
+  rows.forEach(r => {
+    const frac = r.value / total, a1 = a0 + frac * Math.PI * 2;
+    if (frac >= 0.9999) paths += `<circle cx="${C}" cy="${C}" r="${(Rr + r0) / 2}" fill="none" stroke="${r.color}" stroke-width="${Rr - r0}"/>`;
+    else if (frac > 0) {
+      const big = a1 - a0 > Math.PI ? 1 : 0, p = (a, rad) => `${(C + rad * Math.cos(a)).toFixed(2)} ${(C + rad * Math.sin(a)).toFixed(2)}`;
+      paths += `<path d="M${p(a0, Rr)} A${Rr} ${Rr} 0 ${big} 1 ${p(a1, Rr)} L${p(a1, r0)} A${r0} ${r0} 0 ${big} 0 ${p(a0, r0)}Z" fill="${r.color}" stroke="#fff" stroke-width="1.5"><title>${esc(r.name)} ${Math.round(frac * 100)}%</title></path>`;
+    }
+    a0 = a1;
+  });
+  const legend = rows.filter(r => r.value).map(r => `<li><i style="background:${r.color}"></i><span>${esc(r.name)}</span><b>${r.text}</b><em>${Math.round(r.value / total * 100)}%</em></li>`).join('');
+  return `<div class="pie"><svg viewBox="0 0 160 160" role="img" aria-label="${esc(label)}">${paths}</svg><ul>${legend}</ul></div>`;
+}
+function catRows(cats) {
+  const main = cats.filter(c => c.name !== '低消補差'), top = main.slice(0, 7), rest = main.slice(7);
+  const rows = top.map((c, i) => ({ name: c.name, value: c.amount, text: money(c.amount), color: PIE_COLORS[i] }));
+  const other = rest.reduce((s, c) => s + c.amount, 0);
+  if (other) rows.push({ name: '其他', value: other, text: money(other), color: '#E8DFD2' });
+  const up = cats.find(c => c.name === '低消補差');
+  if (up) rows.push({ name: '低消補差', value: up.amount, text: money(up.amount), color: '#CFC8BF' });
+  return rows;
+}
+function renderReport() {
+  if (!DEMO && !S.pin) {
+    $('#app').innerHTML = `<div class="pinbox"><h2>月報表</h2><p style="color:var(--muted)">請輸入管理密碼</p>
+      <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" data-act="pin">進入</button></div>`;
+    return;
+  }
+  const r = S.report;
+  const head = `<div class="k-top"><div><h1>月報表</h1><small>只能查看，不會改到任何訂單</small></div>
+    <div style="display:flex;gap:6px;align-items:center">
+      ${r ? `<select class="sel msel" data-k="rmonth">${r.months.map(m => `<option value="${m}" ${m === r.ym ? 'selected' : ''}>${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月</option>`).join('')}</select>` : ''}
+      <button class="btn alt" data-act="rrefresh" aria-label="重新整理">↻</button>
+      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房頁</a></div></div>`;
+  if (S.reportErr) { $('#app').innerHTML = `<div class="kwrap">${head}<div class="center">讀取失敗：${esc(S.reportErr)}<br>請按 ↻ 再試一次</div></div>`; return; }
+  if (!r) { $('#app').innerHTML = `<div class="kwrap">${head}<div class="center">資料讀取中…</div></div>`; return; }
+  const card = (label, value, sub) => `<div class="rcard"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const best = r.daily.reduce((m, d) => d.revenue > m.revenue ? d : m, r.daily[0]);
+  const langRows = [
+    { name: '中文', value: r.langs.zh, text: r.langs.zh + ' 桌', color: '#C69C6D' },
+    { name: '越文', value: r.langs.vi, text: r.langs.vi + ' 桌', color: '#A85D4C' },
+    { name: '英文', value: r.langs.en, text: r.langs.en + ' 桌', color: '#4A6E95' }];
+  $('#app').innerHTML = `<div class="kwrap rep">${head}
+    <div class="rcards">
+      ${card('總營業額', money(r.revenue), '依結帳應收，含低消補差')}
+      ${card('結帳桌數', r.tables + ' 桌', '')}
+      ${card('來客數', r.guests + ' 人', '')}
+      ${card('總單數', r.orders + ' 張', r.cancelled ? '另有取消 ' + r.cancelled + ' 張（不計）' : '沒有取消的單')}
+      ${card('平均每桌', money(r.avgTable), '')}
+      ${card('平均每人', money(r.avgPerson), '')}
+    </div>
+    ${r.open.tables ? `<p class="rnote">目前還有 ${r.open.tables} 桌未結帳（${money(r.open.amount)}），結帳後才會算進營業額。</p>` : ''}
+    <section class="rsec"><h2>每日營業額</h2>
+      <div class="rlegend"><span><i style="background:#C69C6D"></i>平日</span><span><i style="background:#A85D4C"></i>週末</span>${best.revenue ? `<span class="rbest">最高：${Number(best.day.slice(8))} 日 ${money(best.revenue)}</span>` : ''}</div>
+      ${dailyChart(r.daily)}</section>
+    <section class="rsec"><h2>熱賣品項 前 10 名</h2>
+      ${r.top.length ? `<table class="rtable"><thead><tr><th>#</th><th>品項</th><th>數量</th><th>金額</th></tr></thead><tbody>${r.top.map((t, i) => `<tr><td>${i + 1}</td><td>${esc((S.map[t.id] && S.map[t.id].name) || t.name)}</td><td>${t.qty}</td><td>${money(t.amount)}</td></tr>`).join('')}</tbody></table>` : '<div class="rempty">本月還沒有資料</div>'}</section>
+    <div class="rtwo">
+      <section class="rsec"><h2>分類營業額</h2>${pieChart(catRows(r.cats), '分類營業額圓餅圖')}</section>
+      <section class="rsec"><h2>客人語言（依結帳桌數）</h2>${pieChart(langRows, '客人語言圓餅圖')}</section>
+    </div>
+    <p class="rnote">營業額、桌數、來客數、語言依「結帳紀錄」計算（新版上線後開始記錄）；熱賣品項與分類依點餐內容計算，不含取消的單。</p>
+  </div>`;
+}
+
 // ===== 共用 =====
 function render() {
-  if (S.view === 'admin') renderAdmin(); else if (S.view === 'kitchen') renderKitchen(); else renderCustomer();
+  if (S.view === 'report') renderReport(); else if (S.view === 'admin') renderAdmin(); else if (S.view === 'kitchen') renderKitchen(); else renderCustomer();
   renderDemoBar();
 }
 function renderDemoBar() {
@@ -1558,6 +1763,7 @@ function renderDemoBar() {
     <button class="${S.view === 'customer' ? 'on' : ''}" data-act="view" data-v="customer">顧客</button>
     <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">廚房／櫃台</button>
     <button class="${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin">照片</button>
+    <button class="${S.view === 'report' ? 'on' : ''}" data-act="view" data-v="report">報表</button>
     <button class="rst" data-act="demoreset">清除</button></div>`;
   document.documentElement.style.setProperty('--dbh', $('#demobar').offsetHeight + 'px');
 }
@@ -1575,6 +1781,7 @@ async function switchView(v) {
   try {
     if (v === 'kitchen') { if (DEMO || S.pin) await loadKitchen(); }
     else if (v === 'admin') { await loadMenu(); }
+    else if (v === 'report') { if (!S.menu.length) await loadMenu(); if (DEMO || S.pin) await loadReport(); }
     else { await loadMenu(); restoreCart(); await loadTable(); }
   } catch (e) { toast(e.message, true); }
   render(); startPolling(); window.scrollTo(0, 0);
@@ -1636,14 +1843,16 @@ document.addEventListener('click', async e => {
   else if (a === 'mqsave') saveMarquee();
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
-  else if ((a === 'goadmin' || a === 'gokitchen') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : 'kitchen'); }
-  else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); if (S.view === 'admin') await loadMenu(); render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
+  else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if (a === 'rrefresh') loadReport(S.report ? S.report.ym : '');
+  else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); if (S.view === 'admin') await loadMenu(); if (S.view === 'report') { await loadReport(); return; } render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
   else if (a === 'logout') { S.pin = ''; ss('pin', ''); S.kitchen = null; render(); }
 });
 document.addEventListener('input', e => { if (e.target.dataset.k === 'note' && S.draft) S.draft.note = e.target.value; });
 document.addEventListener('change', async e => {
   const k = e.target.dataset.k;
   if (k === 'sdid') setOpt('sdid', e.target.value);
+  if (k === 'rmonth') loadReport(e.target.value);
   if (k === 'pmode') { P.mode = e.target.value; lsSet('print-mode', P.mode); if (P.mode === 'serial') { if (!serialSupported()) toast('這台裝置的 Chrome 不支援藍牙直連', true); else await serialAuto(); } render(); enqueueUnprinted(); }
   if (k === 'remindsec') { SND.remindSec = Number(e.target.value); lsSet('remind-sec', String(SND.remindSec)); SND.lastRemind = Date.now(); toast('已設定：每 ' + e.target.selectedOptions[0].text + '提醒一次'); }
   if (k === 'pscale') { P.scale = Number(e.target.value); lsSet('print-scale', String(P.scale)); toast('已改字體大小，按「測試列印」看看'); }
@@ -1655,7 +1864,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 (async function init() {
   renderDemoBar();
   try {
-    if (S.view === 'admin') {
+    if (S.view === 'report') {
+      S.pin = ss('pin') || '';
+      await loadMenu();
+      if (DEMO || S.pin) await loadReport();
+    } else if (S.view === 'admin') {
       S.pin = ss('pin') || '';
       await loadMenu();
       if (!DEMO && S.pin) { try { await loadKitchen(); } catch (e) { S.pin = ''; toast(e.message, true); } }
