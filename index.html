@@ -139,6 +139,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .abtn input{display:none}
 .urlrow{display:flex;gap:6px;margin-top:6px;width:100%}
 .urlrow input{flex:1;padding:7px;border:1.5px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
+.topR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.lang{display:inline-flex;border:1.5px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.lang button{padding:4px 10px;font-size:13px;font-weight:700;color:var(--muted)}
+.lang button.on{background:var(--ink);color:#fff}
+.tabs button.on{background:var(--ink);color:#fff}
 </style>
 </head>
 <body>
@@ -161,7 +166,7 @@ const ORDER_STATUS = ['新訂單', '製作中', '已出餐', '已取消'];
 // 選項：drink=飲料(冷熱/甜度/冰塊)  hotpot=飯或冬粉+豬或牛  hotpot-veg=飯或冬粉  choice:A|B=擇一
 const MENU_SEED = [
   ['C01', '咖啡', '美式咖啡（大）', 130, 130, '', 'drink', false, '', ''],
-  ['C02', '咖啡', '維也納咖啡', 160, 170, '', 'drink', false, '', ''],
+  ['C02', '咖啡', '招牌咖啡', 160, 170, '', 'drink', false, '', ''],
   ['C03', '咖啡', '拿鐵', 160, 170, '', 'drink', false, '', ''],
   ['C04', '咖啡', '摩卡', 180, 190, '', 'drink', false, '', ''],
   ['C05', '咖啡', '焦糖瑪奇朵', 180, 190, '', 'drink', false, '', ''],
@@ -230,7 +235,7 @@ const MENU_SEED = [
   ['D01', '甜點', '水果冰淇淋鬆餅', '', '', 260, '', false, '', ''],
   ['D02', '甜點', '冰淇淋聖代', '', '', 140, '', false, '', ''],
   ['D03', '甜點', '丹麥派', '', '', 160, 'choice:蘋果|藍莓', false, '', ''],
-  ['R01', '放鬆療癒', '泡腳（1小時）', '', '', 200, '', true, '', '附藥草包、擦腳巾；有用餐僅收 $150'],
+  ['R01', '放鬆療癒', '泡腳（1小時）', '', '', 200, '', true, '', '需先預約；附藥草包、擦腳巾；有用餐僅收 $150'],
 ];
 
 // 設定初始值：項目, 值, 說明
@@ -367,6 +372,55 @@ function checkStock(need, map) {
     }
   });
 }
+// ===== 多語言（中／越／英）=====
+// 品項翻譯初始值：[越文, 英文]。試算表「越文品名／英文品名」有填時以試算表為準
+const I18N_ITEMS = {
+  C01: ['Cà phê Americano (lớn)', 'Americano (Large)'], C02: ['Cà phê của quán', 'Signature Coffee'],
+  C03: ['Cà phê Latte', 'Latte'], C04: ['Cà phê Mocha', 'Mocha'], C05: ['Caramel Macchiato', 'Caramel Macchiato'],
+  C06: ['Cà phê kem nổi', 'Coffee Float'], C07: ['Cà phê chanh kiểu Sicily', 'Sicilian Lemon Coffee'],
+  T01: ['Hồng trà Đài Loan', 'Taiwanese Black Tea'], T02: ['Trà xanh Tứ Quý Xuân', 'Four Seasons Green Tea'],
+  T03: ['Hồng trà mật ong', 'Honey Black Tea'], T04: ['Trà xanh mật ong', 'Honey Green Tea'],
+  T05: ['Hồng trà chanh tươi', 'Fresh Lemon Black Tea'], T06: ['Trà xanh chanh tươi', 'Fresh Lemon Green Tea'],
+  T07: ['Hồng trà sữa tươi', 'Black Tea Latte'], T08: ['Trà xanh sữa tươi', 'Green Tea Latte'],
+  T09: ['Hồng trà kem', 'Black Tea with Ice Cream'], T10: ['Trà sữa tươi caramel', 'Caramel Milk Tea'],
+  T11: ['Trà sữa của quán', 'Signature Milk Tea'],
+  S01: ['Trà mơ thủ công', 'Handmade Plum Tea'], S02: ['Trà xanh mơ thủ công', 'Handmade Plum Green Tea'],
+  S03: ['Chanh mật ong', 'Honey Lemon'], S04: ['Tắc mật ong', 'Honey Kumquat'], S05: ['Tắc chanh mật ong', 'Honey Kumquat Lemon'],
+  S06: ['Ca cao sữa', 'Cocoa Latte'], S07: ['Skyline pha chế đặc biệt', 'Skyline Special'], S08: ['Sữa lắc dâu tây', 'Strawberry Milkshake'],
+  L01: ['Sandwich đùi gà', 'Chicken Thigh Sandwich'], L02: ['Sandwich thập cẩm bò', 'Beef Club Sandwich'],
+  L03: ['Sandwich cá ngừ trứng', 'Tuna Egg Salad Sandwich'], L04: ['Sandwich Cuba (bò)', 'Cuban Sandwich (Beef)'],
+  L05: ['Sandwich Cuba (gà)', 'Cuban Sandwich (Chicken)'], L06: ['Sandwich Cuba (heo)', 'Cuban Sandwich (Pork)'],
+  L07: ['Burger bò thịt xông khói', 'Classic Bacon Beef Burger'], L08: ['Burger đùi gà giòn cay', 'Spicy Crispy Chicken Burger'],
+  J01: ['Cà ri gà chiên kiểu Nhật', 'Karaage Chicken Curry'], J02: ['Cà ri heo chiên xù', 'Pork Cutlet Curry'],
+  J03: ['Mì ramen phô mai', 'Rich Cheese Ramen'], J04: ['Cà ri gà kiểu Hàn', 'Korean Chicken Curry'],
+  H01: ['Lẩu kim chi Hàn Quốc', 'Korean Kimchi Hot Pot'], H02: ['Lẩu nước hầm xương', 'Pork Bone Broth Hot Pot'],
+  H03: ['Lẩu thuốc bắc', 'Herbal Hot Pot'], H04: ['Lẩu Bak Kut Teh Singapore', 'Singapore Bak Kut Teh Hot Pot'],
+  H05: ['Lẩu cà chua kiểu Ý', 'Italian Tomato Hot Pot'], H06: ['Lẩu chay rong biển', 'Kombu Vegetarian Hot Pot'],
+  A01: ['Cơm trắng / Miến', 'Rice / Glass Noodles'], A02: ['Thịt heo thái lát', 'Sliced Pork'], A03: ['Thịt bò thái lát', 'Sliced Beef'],
+  A04: ['Nấm kim châm', 'Enoki Mushrooms'], A05: ['Tàu hũ ky', 'Tofu Skin'],
+  P01: ['Mì Ý sốt thịt bằm xúc xích Đức', 'Bolognese with German Sausage'], P02: ['Mì Ý sốt kem gà xông khói', 'Smoked Chicken Cream Pasta'],
+  P03: ['Mì Ý sốt pesto hải sản', 'Seafood Pesto Pasta'],
+  F01: ['Khoai tây chiên tổng hợp', 'Mixed Fries'], F02: ['Gà chiên que', 'Chicken Strips'], F03: ['Khoai lang chiên', 'Sweet Potato Fries'],
+  F04: ['Chả cá chiên', 'Fried Fish Cake'], F05: ['Bánh bao chiên sữa đặc', 'Fried Bun with Condensed Milk'],
+  F06: ['Đậu hũ chiên kèm kim chi', 'Fried Tofu with Kimchi'], F07: ['Cá chiên & khoai tây chiên', 'Fish & Chips'],
+  F08: ['Đĩa đồ chiên thập cẩm', 'Fried Platter'],
+  N01: ['Đậu hũ khô của quán', 'Signature Dried Tofu'], N02: ['Bánh gạo huyết heo', 'Pig Blood Rice Cake'],
+  N03: ['Chả cá que (oden)', 'Oden Fish Cake'], N04: ['Sủi cảo áp chảo', 'Pan-fried Dumplings'], N05: ['Bánh củ cải chiên', 'Turnip Cake'],
+  N06: ['Bánh kếp kim chi phô mai', 'Kimchi Cheese Pancake'], N07: ['Cánh gà New Orleans', 'New Orleans Chicken Wings'],
+  D01: ['Bánh waffle trái cây kem', 'Fruit Ice Cream Waffle'], D02: ['Kem sundae', 'Ice Cream Sundae'], D03: ['Bánh Đan Mạch', 'Danish Pastry'],
+  R01: ['Ngâm chân (1 giờ)', 'Foot Bath (1 hour)'],
+};
+// 說明翻譯初始值：[越文, 英文]
+const I18N_DESC = {
+  R01: ['Cần đặt trước; kèm túi thảo dược, khăn lau chân; nếu dùng bữa chỉ tính $150', 'Reservation required; herbal pack & towel included; only $150 with a meal'],
+};
+// 分類翻譯：[越文, 英文]
+const I18N_CATS = {
+  '咖啡': ['Cà phê', 'Coffee'], '茶飲': ['Trà', 'Tea'], '特調': ['Đồ uống pha chế', 'Specials'], '輕食': ['Món nhẹ', 'Light Meals'],
+  '日式餐點': ['Món Nhật', 'Japanese'], '鍋物': ['Lẩu', 'Hot Pot'], '鍋物加點': ['Gọi thêm cho lẩu', 'Hot Pot Add-ons'],
+  '異國料理': ['Món Âu', 'Pasta'], '炸物': ['Đồ chiên', 'Fried Food'], '小點心': ['Món ăn vặt', 'Snacks'],
+  '甜點': ['Tráng miệng', 'Desserts'], '放鬆療癒': ['Thư giãn', 'Relaxation'],
+};
 // ===== 共用核心結束 =====
 
 
@@ -538,55 +592,229 @@ function cartPriced() {
   return { rows, total, bad, count: S.cart.reduce((s, l) => s + l.qty, 0) };
 }
 
+// ===== 多語言（客人頁）=====
+const LANGS = ['zh', 'vi', 'en'];
+function pickLang() {
+  let l = '';
+  try { l = localStorage.getItem('skyline-lang') || ''; } catch (e) {}
+  if (LANGS.indexOf(l) >= 0) return l;
+  const n = String(navigator.language || '').toLowerCase();
+  return n.indexOf('vi') === 0 ? 'vi' : n.indexOf('zh') === 0 || !n ? 'zh' : 'en';
+}
+let LANG = pickLang();
+function setLang(l) {
+  LANG = l;
+  try { localStorage.setItem('skyline-lang', l); } catch (e) {}
+  document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l;
+}
+document.documentElement.lang = LANG === 'zh' ? 'zh-Hant' : LANG;
+const UI = {
+  sub: ['', 'Cà phê ngắm cảnh Skyline', 'Skyline View Café'],
+  tableNo: ['桌號', 'Bàn', 'Table'],
+  viewTable: ['查看本桌訂單', 'Xem đơn của bàn', 'View table orders'],
+  tableOrdered: ['本桌已點 {0}', 'Bàn đã gọi {0}', 'Ordered {0}'],
+  closedBanner: ['目前暫停點餐，請洽 1F 櫃檯', 'Hiện tạm ngưng nhận món, vui lòng hỏi quầy tầng 1', 'Ordering is paused. Please ask at the 1F counter'],
+  people: ['用餐人數', 'Số người', 'Guests'],
+  minLine: ['每人低消 {0}・不收服務費', 'Tối thiểu {0}/người · Không thu phí phục vụ', 'Minimum {0} per person · No service charge'],
+  notice: ['用餐注意事項', 'Lưu ý khi dùng bữa', 'Dining notes'],
+  n1: ['每人低消 {0}，不收服務費', 'Mỗi người chi tiêu tối thiểu {0}, không thu phí phục vụ', 'Minimum spend {0} per person, no service charge'],
+  n2: ['假日用餐限時 2.5 小時；禁帶外食飲料', 'Cuối tuần, ngày lễ giới hạn 2,5 giờ; không mang đồ ăn uống từ bên ngoài', '2.5-hour limit on weekends and holidays; no outside food or drinks'],
+  n3: ['最後點餐時間：打烊前 1 小時', 'Gọi món lần cuối: 1 giờ trước khi đóng cửa', 'Last order: 1 hour before closing'],
+  n4: ['輕食、日式、鍋物、異國料理、泡腳附決明麥茶，換其他飲品可折抵 {0}', 'Món nhẹ, món Nhật, lẩu, món Âu và ngâm chân kèm trà lúa mạch; đổi đồ uống khác được trừ {0}', 'Light meals, Japanese, hot pot, pasta and foot bath come with barley tea; swap for another drink and get {0} off'],
+  n5: ['泡腳需先預約；有用餐者，泡腳僅收 {0}（1 小時）', 'Ngâm chân cần đặt trước; nếu dùng bữa chỉ tính {0} (1 giờ)', 'Foot bath requires a reservation; only {0} (1 hour) with a meal'],
+  n6: ['加點可直接再掃碼；結帳請至 1F 櫃檯', 'Gọi thêm chỉ cần quét mã lại; thanh toán tại quầy tầng 1', 'Scan again to order more; please pay at the 1F counter'],
+  withTea: ['附麥茶', 'Kèm trà', 'Tea included'],
+  left: ['剩 {0} 份', 'Còn {0} phần', '{0} left'],
+  soldOut: ['售完', 'Hết', 'Sold out'],
+  cartBar: ['購物車・{0} 項', 'Giỏ hàng · {0} món', 'Cart · {0} items'],
+  cart: ['購物車', 'Giỏ hàng', 'Cart'],
+  total: ['這次合計', 'Tổng lần này', 'This order'],
+  prevOrdered: ['本桌之前已點', 'Bàn đã gọi trước đó', 'Ordered earlier'],
+  needPeople: ['請先選擇用餐人數', 'Vui lòng chọn số người', 'Please select the number of guests'],
+  minShort: ['本桌低消 {0}，目前合計 {1}，還差 {2}', 'Tối thiểu của bàn {0}, hiện tại {1}, còn thiếu {2}', 'Table minimum {0}, current {1}, {2} short'],
+  minOk: ['已達本桌低消 {0}', 'Đã đạt mức tối thiểu {0}', 'Table minimum {0} reached'],
+  keepOrdering: ['繼續點', 'Gọi thêm', 'Keep ordering'],
+  submit: ['確認送出', 'Xác nhận gửi', 'Place order'],
+  sending: ['送出中…', 'Đang gửi…', 'Sending…'],
+  paused: ['暫停點餐', 'Tạm ngưng', 'Paused'],
+  emptyCart: ['購物車是空的', 'Giỏ hàng trống', 'Your cart is empty'],
+  temp: ['冷熱', 'Nóng / Đá', 'Hot / Iced'],
+  ice: ['冰塊', 'Lượng đá', 'Ice level'],
+  sugar: ['甜度', 'Độ ngọt', 'Sugar'],
+  choose: ['請選擇', 'Chọn', 'Choose'],
+  staple: ['主食', 'Cơm hoặc miến', 'Rice or noodles'],
+  meat: ['肉品', 'Loại thịt', 'Meat'],
+  setDrink: ['附餐飲料', 'Đồ uống kèm', 'Included drink'],
+  teaCold: ['決明麥茶（冰）', 'Trà lúa mạch (đá)', 'Barley tea (iced)'],
+  teaHot: ['決明麥茶（熱）', 'Trà lúa mạch (nóng)', 'Barley tea (hot)'],
+  swap: ['換其他飲品（折 {0}）', 'Đổi đồ uống khác (trừ {0})', 'Swap drink ({0} off)'],
+  pickDrink: ['選擇要換的飲品…', 'Chọn đồ uống muốn đổi…', 'Choose a drink…'],
+  addFrom: ['（補 {0} 起）', ' (thêm từ {0})', ' (+{0} and up)'],
+  addAmt: ['補{0}', 'thêm {0}', '+{0}'],
+  drinkTemp: ['飲品冷熱', 'Đồ uống: nóng / đá', 'Drink: hot / iced'],
+  drinkIce: ['飲品冰塊', 'Đồ uống: lượng đá', 'Drink: ice level'],
+  drinkSugar: ['飲品甜度', 'Đồ uống: độ ngọt', 'Drink: sugar'],
+  noteLabel: ['備註（選填）', 'Ghi chú (không bắt buộc)', 'Note (optional)'],
+  notePh: ['例如：醬分開、不要香菜', 'Ví dụ: để riêng nước sốt, không ngò', 'e.g. sauce on the side, no cilantro'],
+  addCart: ['加入購物車', 'Thêm vào giỏ', 'Add to cart'],
+  completeOpts: ['請完成選項', 'Vui lòng chọn đủ các tùy chọn', 'Please complete the options'],
+  added: ['已加入 {0}', 'Đã thêm {0}', 'Added {0}'],
+  sent: ['訂單已送出', 'Đã gửi đơn', 'Order placed'],
+  orderNo: ['單號', 'Số đơn', 'Order no.'],
+  willServe: ['餐點製作完成後會送到桌號 {0}', 'Món sẽ được mang đến bàn {0} khi làm xong', 'Your order will be served to table {0}'],
+  addMoreNote: ['要加點可以直接回菜單繼續點；結帳請至 1F 櫃檯。', 'Muốn gọi thêm, hãy quay lại thực đơn; thanh toán tại quầy tầng 1.', 'To order more, go back to the menu; please pay at the 1F counter.'],
+  backMenu: ['回菜單', 'Về thực đơn', 'Back to menu'],
+  tableOrders: ['桌號 {0} 的訂單', 'Đơn của bàn {0}', 'Orders for table {0}'],
+  unpaid: ['尚未結帳的訂單', 'Đơn chưa thanh toán', 'Unpaid orders'],
+  noOrders: ['這桌還沒有點餐', 'Bàn này chưa gọi món', 'No orders yet'],
+  curTotal: ['目前合計', 'Tổng hiện tại', 'Current total'],
+  minimumOf: ['低消（{0} 人 × {1}）', 'Tối thiểu ({0} người × {1})', 'Minimum ({0} × {1})'],
+  belowMin: ['未達低消，結帳時以 {0} 計', 'Chưa đạt mức tối thiểu, khi thanh toán sẽ tính {0}', 'Below the minimum; you will be charged {0}'],
+  payAt: ['結帳請至 1F 櫃檯。', 'Vui lòng thanh toán tại quầy tầng 1.', 'Please pay at the 1F counter.'],
+  refresh: ['重新整理', 'Làm mới', 'Refresh'],
+  updated: ['已更新', 'Đã cập nhật', 'Updated'],
+  noTable: ['找不到桌號「{0}」', 'Không tìm thấy bàn {0}', 'Table {0} not found'],
+  rescan: ['請重新掃描桌上的 QR code，或洽 1F 櫃檯。', 'Vui lòng quét lại mã QR trên bàn hoặc hỏi quầy tầng 1.', 'Please rescan the QR code on your table or ask at the 1F counter.'],
+  pausedToast: ['目前暫停點餐', 'Đang tạm ngưng nhận món', 'Ordering is paused'],
+  badTable: ['桌號不正確，請重新掃描桌上的 QR code', 'Số bàn không đúng, vui lòng quét lại mã QR', 'Invalid table, please rescan the QR code'],
+  msgSold: ['{0} 已售完', '{0} đã hết', '{0} is sold out'],
+  msgLeft: ['{0} 只剩 {1} 份', '{0} chỉ còn {1} phần', 'Only {1} left of {0}'],
+  orderFail: ['送出失敗，請洽店員', 'Gửi đơn thất bại, vui lòng gọi nhân viên', 'Order failed, please ask our staff'],
+  mealPrice: ['用餐價', 'giá khi dùng bữa', 'meal price'],
+  setTea: ['附決明麥茶', 'kèm trà lúa mạch', 'with barley tea'],
+  swapTo: ['換', 'đổi sang', 'swap to'],
+  noteW: ['備註', 'Ghi chú', 'Note'],
+  connFail: ['連線失敗', 'Lỗi kết nối', 'Connection failed'],
+  retry: ['請重新整理，或洽 1F 櫃檯。', 'Vui lòng tải lại trang hoặc hỏi quầy tầng 1.', 'Please refresh, or ask at the 1F counter.'],
+  close: ['關閉', 'Đóng', 'Close'],
+};
+const STATUS_I18N = { '新訂單': ['Đã nhận', 'Received'], '製作中': ['Đang làm', 'Preparing'], '已出餐': ['Đã phục vụ', 'Served'], '已取消': ['Đã hủy', 'Cancelled'] };
+const OPT_I18N = {
+  '熱': ['Nóng', 'Hot'], '冰': ['Đá', 'Iced'],
+  '正常甜': ['Ngọt bình thường', 'Regular sugar'], '少糖': ['Ít đường', 'Less sugar'], '半糖': ['Nửa đường', 'Half sugar'],
+  '微糖': ['Rất ít đường', 'Light sugar'], '無糖': ['Không đường', 'No sugar'],
+  '正常冰': ['Đá bình thường', 'Regular ice'], '少冰': ['Ít đá', 'Less ice'], '微冰': ['Rất ít đá', 'Light ice'], '去冰': ['Không đá', 'No ice'],
+  '飯': ['Cơm', 'Rice'], '冬粉': ['Miến', 'Glass noodles'], '豬': ['Heo', 'Pork'], '牛': ['Bò', 'Beef'],
+  '原味': ['Vị gốc', 'Original'], '辣味': ['Vị cay', 'Spicy'], '蘋果': ['Táo', 'Apple'], '藍莓': ['Việt quất', 'Blueberry'],
+  '白飯': ['Cơm trắng', 'Rice'],
+};
+const li = () => LANG === 'vi' ? 0 : 1;
+function tr(k) {
+  const row = UI[k];
+  let s = row ? (row[LANGS.indexOf(LANG)] || row[0]) : k;
+  for (let i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(arguments[i]);
+  return s;
+}
+function trOpt(v) { if (LANG === 'zh') return v; const r = OPT_I18N[v]; return r ? r[li()] : v; }
+function trStatus(v) { if (LANG === 'zh') return v; const r = STATUS_I18N[v]; return r ? r[li()] : v; }
+function itemName(it) {
+  if (!it) return '';
+  if (LANG === 'zh') return it.name;
+  return (LANG === 'vi' ? it.nameVi : it.nameEn) || (I18N_ITEMS[it.id] || [])[li()] || it.name;
+}
+function itemDesc(it) {
+  if (!it) return '';
+  if (LANG === 'zh') return it.desc;
+  return (LANG === 'vi' ? it.descVi : it.descEn) || (I18N_DESC[it.id] || [])[li()] || it.desc;
+}
+function catName(c) { return LANG === 'zh' ? c : ((I18N_CATS[c] || [])[li()] || c); }
+function lineName(l) { return S.map[l.id] ? itemName(S.map[l.id]) : l.name; }
+// 把後端的中文規格（例：冰・少冰・半糖，附決明麥茶(冰)）翻成客人選的語言
+function trSpec(spec) {
+  if (LANG === 'zh' || !spec) return spec;
+  return String(spec).split('，').map(p => {
+    if (p.indexOf('備註：') === 0) return tr('noteW') + ': ' + p.slice(3);
+    if (p === '用餐價') return tr('mealPrice');
+    if (p.indexOf('附' + SET_DRINK_NAME + '(') === 0) return tr('setTea') + ' (' + trOpt(p.slice(SET_DRINK_NAME.length + 2, -1)) + ')';
+    if (p.indexOf('附餐換') === 0) {
+      const k = p.indexOf('('), r = p.lastIndexOf(')');
+      const nm = p.slice(3, k), it = S.menu.find(x => x.name === nm);
+      return tr('swapTo') + ' ' + (it ? itemName(it) : nm) + ' (' + p.slice(k + 1, r).split('・').map(trOpt).join(' · ') + ') ' + p.slice(r + 1);
+    }
+    if (p.indexOf('・') >= 0) return p.split('・').map(trOpt).join(' · ');
+    return trOpt(p);
+  }).join(', ');
+}
+// 把後端的中文錯誤訊息翻成客人選的語言
+function trMsg(m) {
+  if (LANG === 'zh' || !m) return m;
+  const nm = s => { const it = S.menu.find(x => x.name === s.trim()); return it ? itemName(it) : s; };
+  if (m.indexOf('暫停點餐') >= 0) return tr('pausedToast');
+  if (m.indexOf('桌號不正確') >= 0) return tr('badTable');
+  if (m.indexOf('請填寫用餐人數') >= 0) return tr('needPeople');
+  let k = m.indexOf(' 已售完');
+  if (k > 0) return tr('msgSold', nm(m.slice(0, k)));
+  k = m.indexOf(' 只剩 ');
+  if (k > 0) return tr('msgLeft', nm(m.slice(0, k)), parseInt(m.slice(k + 4), 10));
+  return tr('orderFail') + ' (' + m + ')';
+}
+function langSwitch() {
+  const lab = { zh: '中', vi: 'VI', en: 'EN' };
+  return `<div class="lang">${LANGS.map(l => `<button class="${l === LANG ? 'on' : ''}" data-act="lang" data-v="${l}">${lab[l]}</button>`).join('')}</div>`;
+}
+
 // ===== 顧客畫面 =====
 function renderCustomer() {
   if (!S.tables.includes(S.table)) {
-    $('#app').innerHTML = `<div class="center"><h2>找不到桌號${S.table ? '「' + esc(S.table) + '」' : ''}</h2><p>請重新掃描桌上的 QR code，或洽 1F 櫃檯。</p></div>`;
+    $('#app').innerHTML = `<div class="wrap"><div class="top" style="justify-content:flex-end">${langSwitch()}</div></div><div class="center"><h2>${esc(tr('noTable', S.table))}</h2><p>${esc(tr('rescan'))}</p></div>`;
     return;
   }
   const st = S.st;
   const cats = [...new Set(S.menu.map(m => m.cat))];
+  if (!(S.cat >= 0 && S.cat < cats.length)) S.cat = 0;
+  const cur = cats[S.cat];
   const counts = {};
   S.cart.forEach(l => counts[l.id] = (counts[l.id] || 0) + l.qty);
   const c = cartPriced();
   const tInfo = S.tableInfo || { total: 0, orders: [] };
   $('#app').innerHTML = `<div class="wrap">
     <header class="top">
-      <div><div class="brand">${esc(st.shop)}</div><div class="sub">${esc(st.sub)}</div></div>
-      <button class="tableTag" data-act="mytable">桌號 <b>${esc(S.table)}</b><span>${tInfo.orders.length ? '本桌已點 ' + money(tInfo.total) : '查看本桌訂單'}</span></button>
+      <div><div class="brand">${esc(st.shop)}</div><div class="sub">${esc(LANG === 'zh' ? st.sub : tr('sub'))}</div></div>
+      <div class="topR">${langSwitch()}
+        <button class="tableTag" data-act="mytable">${esc(tr('tableNo'))} <b>${esc(S.table)}</b><span>${esc(tInfo.orders.length ? tr('tableOrdered', money(tInfo.total)) : tr('viewTable'))}</span></button></div>
     </header>
-    ${st.open ? '' : '<div class="closed">目前暫停點餐，請洽 1F 櫃檯</div>'}
+    ${st.open ? '' : `<div class="closed">${esc(tr('closedBanner'))}</div>`}
     ${peopleRow()}
-    <details class="notice"><summary>用餐注意事項</summary><ul>
-      <li>每人低消 ${money(st.minPerPerson)}，不收服務費</li>
-      <li>假日用餐限時 2.5 小時；禁帶外食飲料</li>
-      <li>最後點餐時間：打烊前 1 小時</li>
-      <li>輕食、日式、鍋物、異國料理、泡腳附決明麥茶，換其他飲品可折抵 ${money(st.setDrinkDiscount)}</li>
-      <li>泡腳需先預約；有用餐者，泡腳僅收 ${money(st.footMealPrice)}（1 小時）</li>
-      <li>加點可直接再掃碼；結帳請至 1F 櫃檯</li>
+    <details class="notice"><summary>${esc(tr('notice'))}</summary><ul>
+      <li>${esc(tr('n1', money(st.minPerPerson)))}</li>
+      <li>${esc(tr('n2'))}</li>
+      <li>${esc(tr('n3'))}</li>
+      <li>${esc(tr('n4', money(st.setDrinkDiscount)))}</li>
+      <li>${esc(tr('n5', money(st.footMealPrice)))}</li>
+      <li>${esc(tr('n6'))}</li>
     </ul></details>
-    <nav class="tabs">${cats.map((ct, i) => `<button data-act="cat" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
-    <main>${cats.map((ct, i) => `<section class="cat" id="cat-${i}"><h2>${esc(ct)}</h2>${S.menu.filter(m => m.cat === ct).map(m => itemRow(m, counts[m.id])).join('')}</section>`).join('')}</main>
+    <nav class="tabs">${cats.map((ct, i) => `<button class="${i === S.cat ? 'on' : ''}" data-act="catf" data-i="${i}">${esc(catName(ct))}</button>`).join('')}</nav>
+    <main><section class="cat"><h2>${esc(catName(cur))}</h2>${S.menu.filter(m => m.cat === cur).map(m => itemRow(m, counts[m.id])).join('')}</section></main>
     <div class="spacer"></div>
   </div>
-  ${c.count ? `<div class="cartbar"><button data-act="cart"><span>購物車・${c.count} 項</span><span>${money(c.total)} ›</span></button></div>` : ''}`;
+  ${c.count ? `<div class="cartbar"><button data-act="cart"><span>${esc(tr('cartBar', c.count))}</span><span>${money(c.total)} ›</span></button></div>` : ''}`;
+  const nav = $('.tabs'), on = nav && nav.querySelector('.on');
+  if (on) nav.scrollLeft = on.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2;
+}
+function pickCat(i) {
+  S.cat = i; ss('cat', i); render();
+  const nav = $('.tabs');
+  if (!nav) return;
+  const y0 = nav.getBoundingClientRect().top + scrollY - (DEMO ? ($('#demobar').offsetHeight || 0) : 0);
+  if (scrollY > y0) window.scrollTo(0, y0);
 }
 function peopleRow(id) {
-  return `<section class="peopleRow ${id || ''}"><span>用餐人數</span>
+  return `<section class="peopleRow ${id || ''}"><span>${esc(tr('people'))}</span>
     <div class="stepper"><button data-act="ppl" data-d="-1">−</button><b>${S.people || '—'}</b><button data-act="ppl" data-d="1">＋</button></div>
-    <small>每人低消 ${money(S.st.minPerPerson)}・不收服務費</small></section>`;
+    <small>${esc(tr('minLine', money(S.st.minPerPerson)))}</small></section>`;
 }
 function itemRow(it, count) {
   const so = isSoldOut(it);
   const price = isDrinkItem(it)
-    ? [it.hot != null ? '熱 ' + it.hot : '', it.cold != null ? '冰 ' + it.cold : ''].filter(Boolean).join('・')
+    ? [it.hot != null ? trOpt('熱') + ' ' + it.hot : '', it.cold != null ? trOpt('冰') + ' ' + it.cold : ''].filter(Boolean).join('・')
     : money(it.price);
   const tags = [];
-  if (it.meal && it.id !== S.st.footId) tags.push('<span class="tag">附麥茶</span>');
-  if (!so && it.stock != null && it.stock <= 5) tags.push(`<span class="tag warn">剩 ${it.stock} 份</span>`);
+  if (it.meal && it.id !== S.st.footId) tags.push(`<span class="tag">${esc(tr('withTea'))}</span>`);
+  if (!so && it.stock != null && it.stock <= 5) tags.push(`<span class="tag warn">${esc(tr('left', it.stock))}</span>`);
+  const desc = itemDesc(it);
   return `<div class="item ${so ? 'so' : ''}" ${so ? '' : `data-act="add" data-id="${esc(it.id)}"`}>
-    ${photoTag(it.photo, 'thumb')}<div class="info"><div class="name">${esc(it.name)}</div>${it.desc ? `<div class="desc">${esc(it.desc)}</div>` : ''}<div class="price">${price}${tags.join('')}</div></div>
-    ${so ? '<span class="sold">售完</span>' : `<span class="plus">${count ? `<i>${count}</i>` : ''}＋</span>`}
+    ${photoTag(it.photo, 'thumb')}<div class="info"><div class="name">${esc(itemName(it))}</div>${desc ? `<div class="desc">${esc(desc)}</div>` : ''}<div class="price">${esc(price)}${tags.join('')}</div></div>
+    ${so ? `<span class="sold">${esc(tr('soldOut'))}</span>` : `<span class="plus">${count ? `<i>${count}</i>` : ''}＋</span>`}
   </div>`;
 }
 
@@ -602,8 +830,8 @@ function renderSheet() {
   $('#sheet').innerHTML = html;
   const nb = $('#sheet .sh-body'); if (nb) nb.scrollTop = top;
 }
-function head(title, sub) { return `<div class="sh-head"><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="關閉">✕</button></div>`; }
-const grp = (label, inner) => `<div class="grp"><label>${label}</label>${inner}</div>`;
+function head(title, sub) { return `<div class="sh-head"><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close" aria-label="${esc(tr('close'))}">✕</button></div>`; }
+const grp = (label, inner) => `<div class="grp"><label>${esc(label)}</label>${inner}</div>`;
 function chips(key, opts, cur, labelFn) {
   return `<div class="chips">${opts.map(o => `<button class="chip ${o === cur ? 'on' : ''}" data-act="opt" data-k="${key}" data-v="${esc(o)}">${esc(labelFn ? labelFn(o) : o)}</button>`).join('')}</div>`;
 }
@@ -611,7 +839,7 @@ function chips(key, opts, cur, labelFn) {
 function openOptions(id) {
   const it = S.map[id];
   const d = { id, qty: 1, note: '' };
-  if (isDrinkItem(it)) { const t = drinkTemps(it); d.temp = t.includes('冰') ? '冰' : t[0]; d.sugar = '正常甜'; d.ice = '正常冰'; }
+  if (isDrinkItem(it)) { const tp = drinkTemps(it); d.temp = tp.includes('冰') ? '冰' : tp[0]; d.sugar = '正常甜'; d.ice = '正常冰'; }
   if (it.meal) d.setDrink = { id: SET_DRINK_ID, temp: '冰', sugar: '正常甜', ice: '正常冰' };
   S.draft = d;
   openSheet('opt');
@@ -620,42 +848,43 @@ function sheetOptions() {
   const d = S.draft, it = S.map[d.id], st = S.st;
   let b = photoTag(it.photo, 'hero');
   if (isDrinkItem(it)) {
-    b += grp('冷熱', chips('temp', drinkTemps(it), d.temp, t => t + ' ' + money(drinkPrice(it, t))));
-    if (d.temp === '冰') b += grp('冰塊', chips('ice', ICE_OPTS, d.ice));
-    b += grp('甜度', chips('sugar', SUGAR_OPTS, d.sugar));
+    b += grp(tr('temp'), chips('temp', drinkTemps(it), d.temp, x => trOpt(x) + ' ' + money(drinkPrice(it, x))));
+    if (d.temp === '冰') b += grp(tr('ice'), chips('ice', ICE_OPTS, d.ice, trOpt));
+    b += grp(tr('sugar'), chips('sugar', SUGAR_OPTS, d.sugar, trOpt));
   }
   const ch = optChoices(it);
-  if (ch) b += grp('請選擇', chips('choice', ch, d.choice));
-  if (it.opt === 'hotpot' || it.opt === 'hotpot-veg') b += grp('主食', chips('staple', ['飯', '冬粉'], d.staple));
-  if (it.opt === 'hotpot') b += grp('肉品', chips('meat', ['豬', '牛'], d.meat));
+  if (ch) b += grp(tr('choose'), chips('choice', ch, d.choice, trOpt));
+  if (it.opt === 'hotpot' || it.opt === 'hotpot-veg') b += grp(tr('staple'), chips('staple', ['飯', '冬粉'], d.staple, trOpt));
+  if (it.opt === 'hotpot') b += grp(tr('meat'), chips('meat', ['豬', '牛'], d.meat, trOpt));
   if (it.meal) {
     const sd = d.setDrink, changed = sd.id !== SET_DRINK_ID;
     const mode = changed ? 'swap' : sd.temp === '熱' ? 'hot' : 'cold';
-    b += grp('附餐飲料', chips('sdmode', ['cold', 'hot', 'swap'], mode, o => o === 'cold' ? '決明麥茶（冰）' : o === 'hot' ? '決明麥茶（熱）' : `換其他飲品（折 ${money(st.setDrinkDiscount)}）`));
+    b += grp(tr('setDrink'), chips('sdmode', ['cold', 'hot', 'swap'], mode, o => o === 'cold' ? tr('teaCold') : o === 'hot' ? tr('teaHot') : tr('swap', money(st.setDrinkDiscount))));
     if (changed) {
       const drinks = S.menu.filter(m => isDrinkItem(m) && !isSoldOut(m));
-      b += `<select class="sel" data-k="sdid"><option value="">選擇要換的飲品…</option>${drinks.map(m => {
-        const low = Math.min(...drinkTemps(m).map(t => drinkPrice(m, t)));
-        return `<option value="${esc(m.id)}" ${m.id === sd.id ? 'selected' : ''}>${esc(m.name)}（補 ${money(Math.max(low - st.setDrinkDiscount, 0))} 起）</option>`;
+      b += `<select class="sel" data-k="sdid"><option value="">${esc(tr('pickDrink'))}</option>${drinks.map(m => {
+        const low = Math.min(...drinkTemps(m).map(x => drinkPrice(m, x)));
+        return `<option value="${esc(m.id)}" ${m.id === sd.id ? 'selected' : ''}>${esc(itemName(m) + tr('addFrom', money(Math.max(low - st.setDrinkDiscount, 0))))}</option>`;
       }).join('')}</select>`;
       const dd = S.map[sd.id];
       if (dd) {
-        b += grp('飲品冷熱', chips('sdtemp', drinkTemps(dd), sd.temp, t => t + ' 補' + money(Math.max(drinkPrice(dd, t) - st.setDrinkDiscount, 0))));
-        if (sd.temp === '冰') b += grp('飲品冰塊', chips('sdice', ICE_OPTS, sd.ice));
-        b += grp('飲品甜度', chips('sdsugar', SUGAR_OPTS, sd.sugar));
+        b += grp(tr('drinkTemp'), chips('sdtemp', drinkTemps(dd), sd.temp, x => trOpt(x) + ' ' + tr('addAmt', money(Math.max(drinkPrice(dd, x) - st.setDrinkDiscount, 0)))));
+        if (sd.temp === '冰') b += grp(tr('drinkIce'), chips('sdice', ICE_OPTS, sd.ice, trOpt));
+        b += grp(tr('drinkSugar'), chips('sdsugar', SUGAR_OPTS, sd.sugar, trOpt));
       }
     }
   }
-  b += grp('備註（選填）', `<input class="note" data-k="note" maxlength="60" placeholder="例如：醬分開、不要香菜" value="${esc(d.note)}">`);
+  b += grp(tr('noteLabel'), `<input class="note" data-k="note" maxlength="60" placeholder="${esc(tr('notePh'))}" value="${esc(d.note)}">`);
   let unit = null, err = '';
-  try { unit = priceLine(d, S.map, ctxMeal(d), st).unit; } catch (e) { err = e.message.replace(/^[^：]*：/, ''); }
+  try { unit = priceLine(d, S.map, ctxMeal(d), st).unit; } catch (e) { err = LANG === 'zh' ? e.message.replace(/^[^：]*：/, '') : tr('completeOpts'); }
   const base = isDrinkItem(it) ? '' : money(it.id === st.footId && ctxMeal(d).hasMeal ? st.footMealPrice : it.price);
-  return head(esc(it.name), [base, it.desc ? esc(it.desc) : ''].filter(Boolean).join('・'))
+  const desc = itemDesc(it);
+  return head(esc(itemName(it)), [base, desc ? esc(desc) : ''].filter(Boolean).join('・'))
     + `<div class="sh-body">${b}</div>
     <div class="sh-foot">
       ${err ? `<div class="hint">${esc(err)}</div>` : ''}
       <div class="stepper"><button data-act="dqty" data-d="-1">−</button><b>${d.qty}</b><button data-act="dqty" data-d="1">＋</button></div>
-      <button class="btn" data-act="adddraft" ${err ? 'disabled' : ''}>加入購物車${unit != null ? '・' + money(unit * d.qty) : ''}</button>
+      <button class="btn" data-act="adddraft" ${err ? 'disabled' : ''}>${esc(tr('addCart'))}${unit != null ? '・' + money(unit * d.qty) : ''}</button>
     </div>`;
 }
 function setOpt(k, v) {
@@ -684,7 +913,7 @@ function addLine(line) {
 }
 function addSimple(id) {
   addLine({ id, qty: 1 });
-  toast('已加入 ' + S.map[id].name);
+  toast(tr('added', itemName(S.map[id])));
   render();
 }
 
@@ -694,24 +923,27 @@ function sheetCart() {
   const minimum = S.people * st.minPerPerson;
   const after = tInfo.total + c.total;
   let hint = '';
-  if (!S.people) hint = '<div class="hint">請先選擇用餐人數</div>';
-  else if (after < minimum) hint = `<div class="hint">本桌低消 ${money(minimum)}，目前合計 ${money(after)}，還差 ${money(minimum - after)}</div>`;
-  else hint = `<div class="hint ok">已達本桌低消 ${money(minimum)}</div>`;
-  const rows = c.rows.map((r, i) => `<div class="cline">
-      <div class="info"><div class="name">${esc(r.name)}</div>${r.spec ? `<div class="desc" ${r.err ? 'style="color:var(--red)"' : ''}>${esc(r.spec)}</div>` : ''}</div>
+  if (!S.people) hint = `<div class="hint">${esc(tr('needPeople'))}</div>`;
+  else if (after < minimum) hint = `<div class="hint">${esc(tr('minShort', money(minimum), money(after), money(minimum - after)))}</div>`;
+  else hint = `<div class="hint ok">${esc(tr('minOk', money(minimum)))}</div>`;
+  const rows = c.rows.map((r, i) => {
+    const spec = r.err ? (LANG === 'zh' ? r.spec : tr('completeOpts')) : trSpec(r.spec);
+    return `<div class="cline">
+      <div class="info"><div class="name">${esc(lineName(r))}</div>${spec ? `<div class="desc" ${r.err ? 'style="color:var(--red)"' : ''}>${esc(spec)}</div>` : ''}</div>
       <div class="stepper"><button data-act="cqty" data-i="${i}" data-d="-1">−</button><b>${r.qty}</b><button data-act="cqty" data-i="${i}" data-d="1">＋</button></div>
       <div class="amt">${r.err ? '—' : money(r.subtotal)}</div>
-    </div>`).join('');
-  return head('購物車', '桌號 ' + esc(S.table))
+    </div>`;
+  }).join('');
+  return head(esc(tr('cart')), esc(tr('tableNo')) + ' ' + esc(S.table))
     + `<div class="sh-body">
-      ${rows || '<div class="center">購物車是空的</div>'}
-      <div class="sum big"><span>這次合計</span><span>${money(c.total)}</span></div>
-      ${tInfo.orders.length ? `<div class="sum muted"><span>本桌之前已點</span><span>${money(tInfo.total)}</span></div>` : ''}
+      ${rows || `<div class="center">${esc(tr('emptyCart'))}</div>`}
+      <div class="sum big"><span>${esc(tr('total'))}</span><span>${money(c.total)}</span></div>
+      ${tInfo.orders.length ? `<div class="sum muted"><span>${esc(tr('prevOrdered'))}</span><span>${money(tInfo.total)}</span></div>` : ''}
       ${peopleRow(S.people ? '' : 'need')}
     </div>
     <div class="sh-foot">${hint}
-      <button class="btn alt" data-act="close">繼續點</button>
-      <button class="btn" data-act="submit" ${!c.count || c.bad || !S.people || !st.open || S.busy ? 'disabled' : ''}>${S.busy ? '送出中…' : st.open ? '確認送出' : '暫停點餐'}</button>
+      <button class="btn alt" data-act="close">${esc(tr('keepOrdering'))}</button>
+      <button class="btn" data-act="submit" ${!c.count || c.bad || !S.people || !st.open || S.busy ? 'disabled' : ''}>${esc(S.busy ? tr('sending') : st.open ? tr('submit') : tr('paused'))}</button>
     </div>`;
 }
 async function submitOrder() {
@@ -727,38 +959,41 @@ async function submitOrder() {
     openSheet('done');
   } catch (e) {
     S.busy = false;
-    toast(e.message, true);
+    toast(trMsg(e.message), true);
     await loadMenu().catch(() => {});
     render(); renderSheet();
   }
 }
+function lineRow(l) {
+  return `<div class="ol"><span>${l.qty} × ${esc(lineName(l))}<small>${esc(trSpec(l.spec))}</small></span><span>${money(l.subtotal)}</span></div>`;
+}
 function sheetDone() {
   const o = S.lastOrder;
-  return head('訂單已送出', '')
+  return head(esc(tr('sent')), '')
     + `<div class="sh-body">
-      <div class="ok-big"><div class="tick">✓</div><div>單號</div><div class="no">${esc(o.orderNo)}</div><p style="color:var(--muted)">餐點製作完成後會送到桌號 ${esc(S.table)}</p></div>
-      ${o.lines.map(l => `<div class="ol"><span>${l.qty} × ${esc(l.name)}<small>${esc(l.spec)}</small></span><span>${money(l.subtotal)}</span></div>`).join('')}
-      <div class="sum big"><span>這次合計</span><span>${money(o.total)}</span></div>
-      <p style="font-size:13px;color:var(--muted)">要加點可以直接回菜單繼續點；結帳請至 1F 櫃檯。</p>
+      <div class="ok-big"><div class="tick">✓</div><div>${esc(tr('orderNo'))}</div><div class="no">${esc(o.orderNo)}</div><p style="color:var(--muted)">${esc(tr('willServe', S.table))}</p></div>
+      ${o.lines.map(lineRow).join('')}
+      <div class="sum big"><span>${esc(tr('total'))}</span><span>${money(o.total)}</span></div>
+      <p style="font-size:13px;color:var(--muted)">${esc(tr('addMoreNote'))}</p>
     </div>
-    <div class="sh-foot"><button class="btn" data-act="close">回菜單</button></div>`;
+    <div class="sh-foot"><button class="btn" data-act="close">${esc(tr('backMenu'))}</button></div>`;
 }
 function sheetTable() {
-  const t = S.tableInfo || { orders: [], total: 0, people: 0, minimum: 0 };
-  const list = t.orders.slice().reverse().map(o => `<div class="ord">
-      <div class="ord-h"><span><b>${esc(o.no)}</b>・${hhmm(o.time)}</span><span class="badge b-${esc(o.status)}">${esc(o.status)}</span></div>
-      ${o.lines.map(l => `<div class="ol"><span>${l.qty} × ${esc(l.name)}<small>${esc(l.spec)}</small></span><span>${money(l.subtotal)}</span></div>`).join('')}
+  const tb = S.tableInfo || { orders: [], total: 0, people: 0, minimum: 0 };
+  const list = tb.orders.slice().reverse().map(o => `<div class="ord">
+      <div class="ord-h"><span><b>${esc(o.no)}</b>・${hhmm(o.time)}</span><span class="badge b-${esc(o.status)}">${esc(trStatus(o.status))}</span></div>
+      ${o.lines.map(lineRow).join('')}
     </div>`).join('');
-  const due = Math.max(t.total, t.minimum);
-  return head('桌號 ' + esc(S.table) + ' 的訂單', '尚未結帳的訂單')
+  const due = Math.max(tb.total, tb.minimum);
+  return head(esc(tr('tableOrders', S.table)), esc(tr('unpaid')))
     + `<div class="sh-body">
-      ${list || '<div class="center">這桌還沒有點餐</div>'}
-      ${t.orders.length ? `<div class="sum big"><span>目前合計</span><span>${money(t.total)}</span></div>
-      <div class="sum muted"><span>低消（${t.people} 人 × ${money(S.st.minPerPerson)}）</span><span>${money(t.minimum)}</span></div>
-      ${due > t.total ? `<div class="hint">未達低消，結帳時以 ${money(due)} 計</div>` : ''}` : ''}
-      <p style="font-size:13px;color:var(--muted)">結帳請至 1F 櫃檯。</p>
+      ${list || `<div class="center">${esc(tr('noOrders'))}</div>`}
+      ${tb.orders.length ? `<div class="sum big"><span>${esc(tr('curTotal'))}</span><span>${money(tb.total)}</span></div>
+      <div class="sum muted"><span>${esc(tr('minimumOf', tb.people, money(S.st.minPerPerson)))}</span><span>${money(tb.minimum)}</span></div>
+      ${due > tb.total ? `<div class="hint">${esc(tr('belowMin', money(due)))}</div>` : ''}` : ''}
+      <p style="font-size:13px;color:var(--muted)">${esc(tr('payAt'))}</p>
     </div>
-    <div class="sh-foot"><button class="btn alt" data-act="refreshTable">重新整理</button><button class="btn" data-act="close">回菜單</button></div>`;
+    <div class="sh-foot"><button class="btn alt" data-act="refreshTable">${esc(tr('refresh'))}</button><button class="btn" data-act="close">${esc(tr('backMenu'))}</button></div>`;
 }
 
 // ===== 廚房／櫃台 =====
@@ -933,13 +1168,15 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]');
   if (!el) { if (e.target.id === 'overlay' && S.sheet !== 'done') closeSheet(); return; }
   const a = el.dataset.act;
-  if (a === 'add') { const it = S.map[el.dataset.id]; if (!S.st.open) return toast('目前暫停點餐', true); needsOptions(it) || it.photo ? openOptions(it.id) : addSimple(it.id); }
+  if (a === 'add') { const it = S.map[el.dataset.id]; if (!S.st.open) return toast(tr('pausedToast'), true); needsOptions(it) || it.photo ? openOptions(it.id) : addSimple(it.id); }
   else if (a === 'cat') { const sec = document.getElementById('cat-' + el.dataset.i); if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - (DEMO ? 90 : 52), behavior: 'smooth' }); }
   else if (a === 'ppl') { S.people = Math.max(0, Math.min(50, (S.people || 0) + Number(el.dataset.d))); saveCart(); render(); renderSheet(); }
   else if (a === 'close') { closeSheet(); render(); }
   else if (a === 'opt') setOpt(el.dataset.k, el.dataset.v);
   else if (a === 'dqty') { S.draft.qty = Math.max(1, Math.min(50, S.draft.qty + Number(el.dataset.d))); renderSheet(); }
-  else if (a === 'adddraft') { const name = S.map[S.draft.id].name; addLine(JSON.parse(JSON.stringify(S.draft))); closeSheet(); render(); toast('已加入 ' + name); }
+  else if (a === 'adddraft') { const name = itemName(S.map[S.draft.id]); addLine(JSON.parse(JSON.stringify(S.draft))); closeSheet(); render(); toast(tr('added', name)); }
+  else if (a === 'lang') { setLang(el.dataset.v); render(); renderSheet(); }
+  else if (a === 'catf') pickCat(Number(el.dataset.i));
   else if (a === 'cart') { openSheet('cart'); try { await Promise.all([loadMenu(), loadTable()]); renderSheet(); } catch (err) {} }
   else if (a === 'cqty') {
     const l = S.cart[Number(el.dataset.i)];
@@ -951,7 +1188,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'submit') submitOrder();
   else if (a === 'mytable') { openSheet('table'); try { await loadTable(); renderSheet(); } catch (err) {} }
-  else if (a === 'refreshTable') { try { await loadTable(); renderSheet(); toast('已更新'); } catch (err) { toast(err.message, true); } }
+  else if (a === 'refreshTable') { try { await loadTable(); renderSheet(); toast(tr('updated')); } catch (err) { toast(trMsg(err.message), true); } }
   else if (a === 'view') switchView(el.dataset.v);
   else if (a === 'demoreset') Demo.reset();
   else if (a === 'ktab') { S.ktab = el.dataset.v; render(); }
@@ -990,6 +1227,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
       S.pin = ss('pin') || '';
       if (DEMO || S.pin) { try { await loadKitchen(); } catch (e) { S.pin = ''; toast(e.message, true); } }
     } else {
+      S.cat = Number(ss('cat')) || 0;
       await loadMenu();
       restoreCart();
       await loadTable();
@@ -997,7 +1235,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
     render();
     startPolling();
   } catch (e) {
-    $('#app').innerHTML = `<div class="center"><h2>連線失敗</h2><p>${esc(e.message)}</p><p>請重新整理，或洽 1F 櫃檯。</p></div>`;
+    const cust = S.view === 'customer';
+    $('#app').innerHTML = `<div class="center"><h2>${esc(cust ? tr('connFail') : '連線失敗')}</h2><p>${esc(e.message)}</p><p>${esc(cust ? tr('retry') : '請重新整理，或洽 1F 櫃檯。')}</p></div>`;
   }
 })();
 </script>
