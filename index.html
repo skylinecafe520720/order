@@ -104,8 +104,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .k-top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 6px;gap:8px;flex-wrap:wrap}
 .k-top h1{margin:0;font-size:22px}
 .k-top small{color:var(--muted);font-size:12px}
-.k-tabs{display:flex;gap:6px;margin:6px 0 10px}
-.k-tabs button{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:7px 14px;font-weight:700}
+.k-tabs{display:flex;gap:6px;margin:6px 0 10px;overflow-x:auto;scrollbar-width:none}
+.k-tabs button{flex:none;white-space:nowrap;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:7px 14px;font-weight:700}
 .k-tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .kwrap{max-width:1200px;margin:0 auto;padding:0 14px 40px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;align-items:start}
@@ -144,6 +144,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lang button{padding:4px 10px;font-size:13px;font-weight:700;color:var(--muted)}
 .lang button.on{background:var(--ink);color:#fff}
 .tabs button.on{background:var(--ink);color:#fff}
+.sndbar{display:block;width:100%;margin:4px 0 10px;padding:14px;border-radius:14px;background:var(--red);color:#fff;font-size:20px;font-weight:800;text-align:center;animation:sndp 1.4s ease-in-out infinite}
+.sndbar small{display:block;font-size:13px;font-weight:500;margin-top:4px;opacity:.9}
+@keyframes sndp{50%{opacity:.75}}
 .mq{overflow:hidden;background:var(--ink);color:#fff;border-radius:10px;margin:0 0 8px;padding:7px 0;font-size:14px;font-weight:600}
 .mq-t{display:flex;width:max-content;animation:mq linear infinite}
 .mq-t span{padding:0 48px 0 14px;white-space:nowrap}
@@ -1060,12 +1063,13 @@ function beep() {
 }
 async function loadKitchen() {
   const k = await apiGet({ action: 'orders', pin: S.pin });
-  const nos = k.orders.filter(o => o.status === '新訂單').map(o => o.no);
-  if (S.seen && nos.some(n => !S.seen.includes(n))) { beep(); toast('有新訂單！'); }
+  const fresh = S.seen ? k.orders.filter(o => o.status === '新訂單' && !S.seen.includes(o.no)) : [];
   S.seen = k.orders.map(o => o.no);
   S.kitchen = k;
+  if (fresh.length) announceNew(fresh);
   if (!S.menu.length) await loadMenu().catch(() => {});
   enqueueUnprinted();
+  checkRemind();
 }
 function renderKitchen() {
   if (!DEMO && !S.pin) {
@@ -1093,6 +1097,7 @@ function renderKitchen() {
   $('#app').innerHTML = `<div class="kwrap">
     <div class="k-top"><div><h1>廚房／櫃台</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
       <div style="display:flex;gap:6px"><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+    ${soundBar()}
     <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
       <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button>
       <button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div>
@@ -1378,6 +1383,7 @@ function settingsPanel() {
         藍牙直連：Android Chrome 可以直接連出單機，不用 RawBT，新單自動印。<br>
         客人用越文點餐時，單上的品項會中文、越文都印。</p>
     </section>
+    ${soundPanel()}
     <section class="setc"><h3>📢 點餐頁跑馬燈</h3>
       <p class="tip">一行一則，最多 5 則；全部清空就不顯示。越文、英文空白時顯示中文。</p>
       <label class="fld">中文<textarea class="sel" id="mqzh" rows="3" placeholder="例如：今日推薦 招牌咖啡 $160">${esc(m.zh)}</textarea></label>
@@ -1413,6 +1419,78 @@ function placeMarquee() {
     mqEl.innerHTML = `<div class="mq-t" style="animation-duration:${Math.max(10, Math.round(txt.length * 0.35))}s"><span>${s}</span><span aria-hidden="true">${s}</span></div>`;
   }
   slot.replaceWith(mqEl);
+}
+
+// ===== 聲音提醒（語音播報、未處理提醒；設定存在這台裝置）=====
+const SND = {
+  voice: lsGet('voice', '1') === '1',                 // 新訂單語音播報
+  remind: lsGet('remind', '1') === '1',               // 未處理提醒
+  remindSec: Number(lsGet('remind-sec', '60')) || 60, // 未處理多久提醒一次（秒）
+  lastRemind: 0, hideBar: false,
+};
+const REMIND_OPTS = [[30, '30 秒'], [60, '1 分鐘'], [120, '2 分鐘'], [180, '3 分鐘'], [300, '5 分鐘']];
+function soundReady() { return !!(beepCtx && beepCtx.state === 'running'); }
+function unlockSound() {
+  try {
+    beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (beepCtx.state !== 'running') beepCtx.resume();
+  } catch (e) {}
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+// 手機規定要先點過畫面才能出聲：第一次點任何地方就開啟聲音
+document.addEventListener('pointerdown', () => {
+  if (S.view !== 'kitchen' || soundReady()) return;
+  unlockSound();
+  setTimeout(() => { if (S.view === 'kitchen' && S.ktab !== 'set' && !S.armed) render(); }, 700);
+}, true);
+let zhVoice;
+function pickVoice() {
+  if (!window.speechSynthesis) return null;
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /zh[-_](HK|Hant)/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null;
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { zhVoice = pickVoice(); };
+function say(text) {
+  if (!SND.voice || !window.speechSynthesis) return;
+  try {
+    zhVoice = zhVoice || pickVoice();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = zhVoice ? zhVoice.lang : 'zh-TW';
+    if (zhVoice) u.voice = zhVoice;
+    u.rate = 0.95; u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const itemCount = o => o.lines.reduce((s, l) => s + l.qty, 0);
+function announceNew(list) {
+  beep();
+  toast('有新訂單！');
+  setTimeout(() => list.forEach(o => say(o.table + ' 桌，新訂單，' + itemCount(o) + ' 項')), 600);
+}
+function checkRemind() {
+  if (!SND.remind || S.view !== 'kitchen' || !S.kitchen) return;
+  const now = Date.now(), gap = SND.remindSec * 1000;
+  if (now - SND.lastRemind < gap) return;
+  const late = S.kitchen.orders.filter(o => o.status === '新訂單' && now - new Date(o.time).getTime() >= gap);
+  if (!late.length) return;
+  SND.lastRemind = now;
+  const tables = [...new Set(late.map(o => o.table))];
+  beep();
+  toast(tables.join('、') + ' 桌有訂單還沒處理', true);
+  setTimeout(() => say(tables.join('、') + ' 桌，有 ' + late.length + ' 張訂單還沒處理'), 600);
+}
+function soundBar() {
+  if (soundReady()) return '';
+  return `<button class="sndbar" data-act="sound">🔔 點我開啟聲音<small>手機要先點一下，新訂單才會響鈴和語音播報</small></button>`;
+}
+function soundPanel() {
+  return `<section class="setc"><h3>🔔 提醒（只影響這台裝置）</h3>
+      ${swBtn('voice', SND.voice, '新訂單語音播報（例：A1 桌，新訂單，3 項）')}
+      ${swBtn('remind', SND.remind, '新訂單沒按「開始製作」時再提醒')}
+      <label class="fld">多久提醒一次<select class="sel" data-k="remindsec">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${v === SND.remindSec ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <div class="fld"><button class="abtn main" data-act="stest">測試聲音</button></div>
+      <p class="tip">廚房頁要保持開著，聲音才會響；手機音量記得調大。語音用手機內建的中文語音。</p>
+    </section>`;
 }
 
 // ===== 照片管理 =====
@@ -1546,10 +1624,14 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'pset') {
     if (el.dataset.k === 'auto') { P.auto = !P.auto; lsSet('print-auto', P.auto ? '1' : '0'); if (P.auto) { keepAwake(); if (P.mode === 'serial') await serialAuto(); toast('這台裝置會自動出單'); } }
+    else if (el.dataset.k === 'voice') { SND.voice = !SND.voice; lsSet('voice', SND.voice ? '1' : '0'); if (SND.voice) { unlockSound(); say('語音播報已開啟'); } }
+    else if (el.dataset.k === 'remind') { SND.remind = !SND.remind; lsSet('remind', SND.remind ? '1' : '0'); SND.lastRemind = Date.now(); }
     else { P.rawAuto = !P.rawAuto; lsSet('rawbt-auto', P.rawAuto ? '1' : '0'); }
     render(); enqueueUnprinted();
   }
   else if (a === 'pconn') serialConnect();
+  else if (a === 'sound') { unlockSound(); setTimeout(() => { beep(); say('聲音已開啟'); render(); }, 300); }
+  else if (a === 'stest') { unlockSound(); setTimeout(() => { beep(); setTimeout(() => say('A1 桌，新訂單，3 項'), 600); }, 200); }
   else if (a === 'ptest') testPrint();
   else if (a === 'mqsave') saveMarquee();
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
@@ -1563,6 +1645,7 @@ document.addEventListener('change', async e => {
   const k = e.target.dataset.k;
   if (k === 'sdid') setOpt('sdid', e.target.value);
   if (k === 'pmode') { P.mode = e.target.value; lsSet('print-mode', P.mode); if (P.mode === 'serial') { if (!serialSupported()) toast('這台裝置的 Chrome 不支援藍牙直連', true); else await serialAuto(); } render(); enqueueUnprinted(); }
+  if (k === 'remindsec') { SND.remindSec = Number(e.target.value); lsSet('remind-sec', String(SND.remindSec)); SND.lastRemind = Date.now(); toast('已設定：每 ' + e.target.selectedOptions[0].text + '提醒一次'); }
   if (k === 'pscale') { P.scale = Number(e.target.value); lsSet('print-scale', String(P.scale)); toast('已改字體大小，按「測試列印」看看'); }
   if (k === 'upload' && e.target.files[0]) { const id = e.target.dataset.id; try { const data = await shrinkImage(e.target.files[0]); savePhoto(id, data, '照片已更新'); } catch (err) { toast(err.message, true); } }
   if (k === 'demotable') { S.table = e.target.value; restoreCart(); S.tableInfo = null; try { await loadTable(); } catch (err) {} render(); }
