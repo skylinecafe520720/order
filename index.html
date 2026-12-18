@@ -562,7 +562,7 @@ function renderCustomer() {
       <li>假日用餐限時 2.5 小時；禁帶外食飲料</li>
       <li>最後點餐時間：打烊前 1 小時</li>
       <li>輕食、日式、鍋物、異國料理、泡腳附決明麥茶，換其他飲品可折抵 ${money(st.setDrinkDiscount)}</li>
-      <li>有用餐者，泡腳僅收 ${money(st.footMealPrice)}（1 小時）</li>
+      <li>泡腳需先預約；有用餐者，泡腳僅收 ${money(st.footMealPrice)}（1 小時）</li>
       <li>加點可直接再掃碼；結帳請至 1F 櫃檯</li>
     </ul></details>
     <nav class="tabs">${cats.map((ct, i) => `<button data-act="cat" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
