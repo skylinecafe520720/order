@@ -1569,9 +1569,9 @@ function say(text) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
-// 桌號名稱本身有「桌」字（例：戶外 1 號桌、小桌）就不再加「桌」
-const tLabel = t => /桌$/.test(t) ? t : '桌 ' + t;
-const tSay = t => /桌$/.test(t) ? t : t + ' 桌';
+// 桌號直接顯示、念出名稱本身，不另外加「桌」（例：戶外 1 號桌、沙發區）
+const tLabel = t => t;
+const tSay = t => t;
 const itemCount = o => o.lines.reduce((s, l) => s + l.qty, 0);
 function announceNew(list) {
   beep();
