@@ -126,6 +126,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tcard .btn{width:100%;margin-top:8px;padding:10px}
 .tcard .btn.armed{background:var(--red)}
 .sec-t{font-size:14px;color:var(--muted);margin:16px 0 8px;font-weight:700}
+.area-t{font-size:19px;color:var(--ink);border-bottom:2px solid var(--accent);padding-bottom:4px}
+.area-t small{font-size:13px;color:var(--muted);font-weight:600}
 .pinbox{max-width:320px;margin:60px auto;text-align:center}
 .pinbox .btn{width:100%;margin-top:10px}
 .thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none;background:var(--chip)}
@@ -1196,7 +1198,13 @@ function renderKitchen() {
       + (done.length ? `<div class="sec-t">已出餐（未結帳）</div><div class="grid">${done.map(kcard).join('')}</div>` : '')
       + (cancelled.length ? `<div class="sec-t">已取消</div><div class="grid">${cancelled.map(kcard).join('')}</div>` : '');
   } else if (S.ktab === 'tables') {
-    body = `<div class="grid">${k.tables.map(tcard).join('')}</div>`;
+    // 依「桌號」表的區域分組（樓上、樓下、戶外…），順序照表格
+    const areas = [...new Set(k.tables.map(t => t.area || '其他'))];
+    body = areas.map(a => {
+      const list = k.tables.filter(t => (t.area || '其他') === a);
+      const busy = list.filter(t => t.total > 0 || t.people > 0).length;
+      return `<div class="sec-t area-t">${esc(a)}<small>　${busy ? busy + ' 桌用餐中' : '全部空桌'}・共 ${list.length} 桌</small></div><div class="grid">${list.map(tcard).join('')}</div>`;
+    }).join('');
   } else {
     body = settingsPanel();
   }
@@ -1235,7 +1243,7 @@ function tcard(t) {
   const idle = !t.total && !t.people;
   const due = Math.max(t.total, t.minimum);
   return `<div class="tcard ${idle ? 'idle' : ''}">
-    <h4>${esc(t.table)} <small>${esc(t.area || '')}</small></h4>
+    <h4>${esc(t.table)}</h4>
     ${idle ? '<div style="color:var(--muted);font-size:14px">空桌</div>' : `
       <div class="sum"><span>人數</span><span>${t.people} 人</span></div>
       <div class="sum"><span>已點金額</span><span>${money(t.total)}</span></div>
