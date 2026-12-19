@@ -316,6 +316,7 @@ const SETTINGS_SEED = [
   ['跑馬燈', '', '點餐頁上方的跑馬燈（中文），一行一則；清空就不顯示。可在廚房頁「設定」修改'],
   ['跑馬燈越文', '', '越文版跑馬燈；空白就顯示中文'],
   ['跑馬燈英文', '', '英文版跑馬燈；空白就顯示中文'],
+  ['跑馬燈速度', '標準', '慢／標準／快'],
 ];
 
 // 桌號初始值：桌號, 區域
@@ -342,9 +343,11 @@ function normSettings(raw) {
     footId: String(raw['泡腳品項ID'] || ''),
     footMealPrice: toNum(raw['泡腳用餐價']),
     open: toBool(raw['開放點餐'], true),
-    marquee: { zh: cleanMarquee(raw['跑馬燈']), vi: cleanMarquee(raw['跑馬燈越文']), en: cleanMarquee(raw['跑馬燈英文']) },
+    marquee: { zh: cleanMarquee(raw['跑馬燈']), vi: cleanMarquee(raw['跑馬燈越文']), en: cleanMarquee(raw['跑馬燈英文']), speed: cleanSpeed(raw['跑馬燈速度']) },
   };
 }
+// 跑馬燈速度：慢／標準／快
+function cleanSpeed(s) { s = String(s == null ? '' : s).trim(); return ['慢', '標準', '快'].indexOf(s) >= 0 ? s : '標準'; }
 // 跑馬燈：一行一則，最多 5 則、每則 120 字
 function cleanMarquee(s) {
   return String(s == null ? '' : s).split(/\r?\n/).map(function (x) { return x.trim().slice(0, 120); })
@@ -696,7 +699,7 @@ const Demo = (() => {
         if (o.status !== '已出餐' && o.status !== '已取消' && !o.paid) throw new Error('只有已出餐或已取消的單可以刪除');
         o.deleted = true; save(); return { no: b.no };
       }
-      if (b.action === 'marquee') { st.marquee = { zh: cleanMarquee(b.zh), vi: cleanMarquee(b.vi), en: cleanMarquee(b.en) }; save(); return clone(st.marquee); }
+      if (b.action === 'marquee') { st.marquee = { zh: cleanMarquee(b.zh), vi: cleanMarquee(b.vi), en: cleanMarquee(b.en), speed: cleanSpeed(b.speed) }; save(); return clone(st.marquee); }
       if (b.action === 'photo' || b.action === 'photoDelete') { if (!map[b.id]) throw new Error('找不到品項'); map[b.id].photo = b.action === 'photo' ? b.data : ''; return { id: b.id, photo: map[b.id].photo }; }
       throw new Error('未知的動作');
     },
@@ -1485,7 +1488,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ----- 設定頁：印單＋跑馬燈 -----
 function swBtn(k, on, label) { return `<button class="swrow" data-act="pset" data-k="${k}"><span>${label}</span><i class="sw ${on ? 'on' : ''}"></i></button>`; }
 function settingsPanel() {
-  const m = (S.kitchen.settings && S.kitchen.settings.marquee) || { zh: '', vi: '', en: '' };
+  const m = (S.kitchen.settings && S.kitchen.settings.marquee) || { zh: '', vi: '', en: '', speed: '標準' };
   return `<div class="setp">
     <section class="setc"><h3>🖨 印單（只影響這台裝置）</h3>
       ${swBtn('auto', P.auto, '本機負責出單（新訂單自動印）')}
@@ -1505,11 +1508,12 @@ function settingsPanel() {
       <label class="fld">中文<textarea class="sel" id="mqzh" rows="3" placeholder="例如：今日推薦 招牌咖啡 $160">${esc(m.zh)}</textarea></label>
       <label class="fld">越文 Tiếng Việt<textarea class="sel" id="mqvi" rows="3">${esc(m.vi)}</textarea></label>
       <label class="fld">英文 English<textarea class="sel" id="mqen" rows="3">${esc(m.en)}</textarea></label>
+      <label class="fld">速度<select class="sel" id="mqsp">${['慢', '標準', '快'].map(x => `<option ${x === (m.speed || '標準') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <button class="btn" data-act="mqsave" ${S.busy ? 'disabled' : ''}>${S.busy ? '儲存中…' : '儲存跑馬燈'}</button>
     </section></div>`;
 }
 async function saveMarquee() {
-  const b = { action: 'marquee', pin: S.pin, zh: $('#mqzh').value, vi: $('#mqvi').value, en: $('#mqen').value };
+  const b = { action: 'marquee', pin: S.pin, zh: $('#mqzh').value, vi: $('#mqvi').value, en: $('#mqen').value, speed: $('#mqsp').value };
   S.busy = true; render();
   try {
     const mq = await apiPost(b);
@@ -1527,12 +1531,13 @@ function placeMarquee() {
   const m = (S.st && S.st.marquee) || {};
   const txt = (LANG !== 'zh' && m[LANG]) || m.zh || '';
   if (!txt) { slot.remove(); return; }
-  const key = LANG + '|' + txt;
+  const sp = { '慢': 1.6, '標準': 1, '快': 0.65 }[m.speed] || 1;
+  const key = LANG + '|' + sp + '|' + txt;
   if (!mqEl || mqEl.dataset.k !== key) {
     const s = txt.split('\n').map(esc).join('<i>★</i>');
     mqEl = document.createElement('div');
     mqEl.className = 'mq'; mqEl.dataset.k = key;
-    mqEl.innerHTML = `<div class="mq-t" style="animation-duration:${Math.max(10, Math.round(txt.length * 0.35))}s"><span>${s}</span><span aria-hidden="true">${s}</span></div>`;
+    mqEl.innerHTML = `<div class="mq-t" style="animation-duration:${Math.round(Math.max(10, txt.length * 0.35) * sp)}s"><span>${s}</span><span aria-hidden="true">${s}</span></div>`;
   }
   slot.replaceWith(mqEl);
 }
