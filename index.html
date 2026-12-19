@@ -1531,7 +1531,7 @@ function placeMarquee() {
   const m = (S.st && S.st.marquee) || {};
   const txt = (LANG !== 'zh' && m[LANG]) || m.zh || '';
   if (!txt) { slot.remove(); return; }
-  const sp = { '慢': 1.6, '標準': 1, '快': 0.65 }[m.speed] || 1;
+  const sp = { '慢': 1.6, '標準': 1, '快': 0.4 }[m.speed] || 1;
   const key = LANG + '|' + sp + '|' + txt;
   if (!mqEl || mqEl.dataset.k !== key) {
     const s = txt.split('\n').map(esc).join('<i>★</i>');
