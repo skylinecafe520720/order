@@ -318,8 +318,9 @@ const SETTINGS_SEED = [
 
 // 桌號初始值：桌號, 區域
 const TABLE_SEED = [
-  ['A1', '1F'], ['A2', '1F'], ['A3', '1F'], ['A4', '1F'], ['A5', '1F'], ['A6', '1F'],
-  ['B1', '2F'], ['B2', '2F'], ['B3', '2F'], ['B4', '2F'],
+  ['觀景外 1 號桌', '樓上'], ['觀景外 2 號桌', '樓上'], ['觀景窗 1 號桌', '樓上'], ['觀景窗 2 號桌', '樓上'], ['沙發區', '樓上'], ['小桌', '樓上'],
+  ['長桌', '樓下'], ['方桌', '樓下'],
+  ['戶外 1 號桌', '戶外'], ['戶外 2 號桌', '戶外'], ['戶外 3 號桌', '戶外'], ['戶外 4 號桌', '戶外'], ['戶外 5 號桌', '戶外'],
 ];
 
 function toNum(v) { return (v === '' || v == null || isNaN(Number(v))) ? null : Number(v); }
@@ -561,7 +562,7 @@ const S = {
   sheet: null, draft: null, busy: false, lastOrder: null,
   kitchen: null, ktab: 'orders', pin: '', seen: null, armed: null,
 };
-if (DEMO && !S.table) S.table = 'A1';
+if (DEMO && !S.table) S.table = TABLE_SEED[0][0];
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1224,7 +1225,7 @@ function kcard(o) {
   const tags = (LANG_TAG[o.lang] ? `<span class="ptag">客人${LANG_TAG[o.lang]}</span>` : '')
     + (o.status === '已取消' ? '' : `<span class="ptag ${printed ? 'ok' : 'no'}">${printed ? '已印' : '未印'}</span>`);
   return `<div class="kcard s-${esc(o.status)}">
-    <div class="ord-h"><span><b>桌 ${esc(o.table)}</b>・${o.people} 人・#${esc(o.no.slice(-3))}${tags}</span><span>${hhmm(o.time)}・${ago(o.time)}</span></div>
+    <div class="ord-h"><span><b>${esc(tLabel(o.table))}</b>・${o.people} 人・#${esc(o.no.slice(-3))}${tags}</span><span>${hhmm(o.time)}・${ago(o.time)}</span></div>
     ${o.lines.map(l => `<div class="kl"><b>${l.qty}×</b>${esc(l.name)}${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</div>`).join('')}
     <div class="ord-h" style="margin-top:6px"><span class="badge b-${esc(o.status)}">${esc(o.status)}</span><span>${money(o.total)}</span></div>
     ${acts ? `<div class="acts">${acts}</div>` : ''}
@@ -1282,7 +1283,7 @@ function pendingBar() {
   const list = unprinted();
   if (P.mode === 'serial') return `<div class="pend bad"><b>出單機未連線</b><button data-act="pconn">連接出單機</button>${list.length ? `<span>待出單 ${list.length} 張，連線後會自動補印</span>` : ''}</div>`;
   if (!list.length) return '';
-  return `<div class="pend"><b>待出單 ${list.length} 張</b>${list.map(o => `<button data-act="print" data-no="${esc(o.no)}">🖨 桌 ${esc(o.table)}・#${esc(o.no.slice(-3))}</button>`).join('')}</div>`;
+  return `<div class="pend"><b>待出單 ${list.length} 張</b>${list.map(o => `<button data-act="print" data-no="${esc(o.no)}">🖨 ${esc(tLabel(o.table))}・#${esc(o.no.slice(-3))}</button>`).join('')}</div>`;
 }
 function enqueueUnprinted() {
   if (!P.auto || S.view !== 'kitchen' || !canAutoSend()) return;
@@ -1351,7 +1352,9 @@ function ticketCanvas(list) {
     const vi = o.lang === 'vi';
     text(st.shop || 'Skyline Cafe', 22, true, 'c'); hr();
     text('桌號', 18, false, 'c');
-    font(46, true); const tw = g.measureText(o.table).width, bh = Math.round(60 * SC);
+    let tp = 46; font(tp, true);
+    while (g.measureText(o.table).width > W - 2 * PAD - 32 && tp > 20) font(--tp, true); // 桌號太長就自動縮小
+    const tw = g.measureText(o.table).width, bh = Math.round(tp * SC * 1.3);
     g.lineWidth = 3; g.strokeRect((W - tw) / 2 - 14, y, tw + 28, bh); g.fillText(o.table, (W - tw) / 2, y + 4); y += bh + 8;
     text('單號 #' + o.no.slice(-3) + '・' + o.people + ' 人', 22, true, 'c');
     text(fullTime(o.time), 18, false, 'c');
@@ -1385,7 +1388,7 @@ function ticketCanvas(list) {
   return out;
 }
 function sampleOrder() {
-  return { no: 'TEST-000', table: 'A1', people: 2, time: new Date().toISOString(), lang: 'vi', total: 330, status: '新訂單',
+  return { no: 'TEST-000', table: '觀景外 1 號桌', people: 2, time: new Date().toISOString(), lang: 'vi', total: 330, status: '新訂單',
     lines: [{ id: 'C02', name: '招牌咖啡', spec: '冰・少冰・半糖', qty: 1, subtotal: 170 }, { id: 'L01', name: '雞腿三明治', spec: '附決明麥茶(冰)，備註：不要洋蔥', qty: 1, subtotal: 160 }] };
 }
 async function testPrint() {
@@ -1566,11 +1569,14 @@ function say(text) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
+// 桌號名稱本身有「桌」字（例：戶外 1 號桌、小桌）就不再加「桌」
+const tLabel = t => /桌$/.test(t) ? t : '桌 ' + t;
+const tSay = t => /桌$/.test(t) ? t : t + ' 桌';
 const itemCount = o => o.lines.reduce((s, l) => s + l.qty, 0);
 function announceNew(list) {
   beep();
   toast('有新訂單！');
-  setTimeout(() => list.forEach(o => say(o.table + ' 桌，新訂單，' + itemCount(o) + ' 項')), 600);
+  setTimeout(() => list.forEach(o => say(tSay(o.table) + '，新訂單，' + itemCount(o) + ' 項')), 600);
 }
 function checkRemind() {
   if (!SND.remind || S.view !== 'kitchen' || !S.kitchen) return;
@@ -1581,8 +1587,8 @@ function checkRemind() {
   SND.lastRemind = now;
   const tables = [...new Set(late.map(o => o.table))];
   beep();
-  toast(tables.join('、') + ' 桌有訂單還沒處理', true);
-  setTimeout(() => say(tables.join('、') + ' 桌，有 ' + late.length + ' 張訂單還沒處理'), 600);
+  toast(tables.map(tSay).join('、') + ' 有訂單還沒處理', true);
+  setTimeout(() => say(tables.map(tSay).join('、') + '，有 ' + late.length + ' 張訂單還沒處理'), 600);
 }
 function soundBar() {
   if (soundReady()) return '';
@@ -1590,7 +1596,7 @@ function soundBar() {
 }
 function soundPanel() {
   return `<section class="setc"><h3>🔔 提醒（只影響這台裝置）</h3>
-      ${swBtn('voice', SND.voice, '新訂單語音播報（例：A1 桌，新訂單，3 項）')}
+      ${swBtn('voice', SND.voice, '新訂單語音播報（例：戶外 1 號桌，新訂單，3 項）')}
       ${swBtn('remind', SND.remind, '新訂單沒按「開始製作」時再提醒')}
       <label class="fld">多久提醒一次<select class="sel" data-k="remindsec">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${v === SND.remindSec ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <div class="fld"><button class="abtn main" data-act="stest">測試聲音</button></div>
@@ -1759,7 +1765,7 @@ function renderDemoBar() {
   if (!DEMO) return;
   document.body.classList.add('has-demo');
   $('#demobar').innerHTML = `<div class="demobar"><b>示範</b>
-    ${S.view === 'customer' ? `<select data-k="demotable">${(S.tables.length ? S.tables : [S.table]).map(t => `<option value="${esc(t)}" ${t === S.table ? 'selected' : ''}>桌 ${esc(t)}</option>`).join('')}</select>` : ''}
+    ${S.view === 'customer' ? `<select data-k="demotable">${(S.tables.length ? S.tables : [S.table]).map(t => `<option value="${esc(t)}" ${t === S.table ? 'selected' : ''}>${esc(tLabel(t))}</option>`).join('')}</select>` : ''}
     <button class="${S.view === 'customer' ? 'on' : ''}" data-act="view" data-v="customer">顧客</button>
     <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">廚房／櫃台</button>
     <button class="${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin">照片</button>
@@ -1838,7 +1844,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'pconn') serialConnect();
   else if (a === 'sound') { unlockSound(); setTimeout(() => { beep(); say('聲音已開啟'); render(); }, 300); }
-  else if (a === 'stest') { unlockSound(); setTimeout(() => { beep(); setTimeout(() => say('A1 桌，新訂單，3 項'), 600); }, 200); }
+  else if (a === 'stest') { unlockSound(); setTimeout(() => { beep(); setTimeout(() => say('戶外 1 號桌，新訂單，3 項'), 600); }, 200); }
   else if (a === 'ptest') testPrint();
   else if (a === 'mqsave') saveMarquee();
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
