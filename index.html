@@ -146,6 +146,31 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lang button{padding:4px 10px;font-size:13px;font-weight:700;color:var(--muted)}
 .lang button.on{background:var(--ink);color:#fff}
 .tabs button.on{background:var(--ink);color:#fff}
+.mtools{display:flex;gap:8px;margin:4px 0}
+.mtools .sel{flex:1}
+.mcat{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mcact{display:flex;gap:4px}
+.mcact button,.macts button{font-size:13px;font-weight:700;padding:6px 9px;border-radius:8px;background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.mcact button:disabled,.macts button:disabled{opacity:.3}
+.mlist{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px dashed var(--line)}
+.mrow:last-child{border-bottom:0}
+.mrow.off .minfo b{color:var(--muted);text-decoration:line-through}
+.minfo{flex:1;min-width:0;text-align:left;padding:2px 0}
+.minfo b{font-size:15px}
+.minfo small{display:block;color:var(--accent-d);font-weight:700;font-size:13px;margin-top:2px}
+.macts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.mrename{display:flex;gap:6px;margin:16px 0 8px}
+.mrename .sel{flex:1}
+.medit{max-width:560px;margin:0 auto}
+.mtwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mi18n{margin:10px 0;font-size:14px}
+.mi18n summary{font-weight:700;color:var(--muted);cursor:pointer;padding:4px 0}
+.mfoot{display:flex;gap:8px;margin-top:14px}
+.mfoot .btn{flex:1}
+.mdel{margin-top:14px;text-align:center}
+.mdel button{padding:10px 14px;border-radius:10px;font-weight:700;color:var(--red);background:#fff;border:1.5px solid #E5C7BF}
+.mdel button.armed{background:var(--red);color:#fff}
 .rep{max-width:960px}
 .msel{width:auto;padding:9px 10px}
 .rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0}
@@ -317,6 +342,7 @@ const SETTINGS_SEED = [
   ['跑馬燈越文', '', '越文版跑馬燈；空白就顯示中文'],
   ['跑馬燈英文', '', '英文版跑馬燈；空白就顯示中文'],
   ['跑馬燈速度', '標準', '慢／標準／快'],
+  ['菜單管理密碼', '', '留空＝和管理密碼相同；有填的話，廚房頁「菜單」分頁要另外輸入這組密碼'],
 ];
 
 // 桌號初始值：桌號, 區域
@@ -448,6 +474,31 @@ function checkStock(need, map) {
       throw new Error(it.stock <= 0 ? it.name + ' 已售完' : it.name + ' 只剩 ' + it.stock + ' 份');
     }
   });
+}
+// 菜單管理：檢查並整理要存的品項（網頁示範與 Apps Script 共用）
+function cleanItem(b) {
+  const s = function (v, n) { return String(v == null ? '' : v).trim().slice(0, n); };
+  const num = function (v) {
+    if (v === '' || v == null) return '';
+    const n = Number(v);
+    if (!isFinite(n) || n < 0 || n > 1000000) throw new Error('價格或份數要填 0 以上的數字');
+    return Math.round(n);
+  };
+  const it = { cat: s(b.cat, 20), name: s(b.name, 40), opt: s(b.opt, 80), hot: num(b.hot), cold: num(b.cold), price: num(b.price),
+    stock: num(b.stock), meal: !!b.meal, on: b.on !== false, desc: s(b.desc, 120),
+    nameVi: s(b.nameVi, 80), nameEn: s(b.nameEn, 80), descVi: s(b.descVi, 160), descEn: s(b.descEn, 160) };
+  if (!it.cat) throw new Error('請填分類');
+  if (!it.name) throw new Error('請填品名');
+  if (!(it.opt === '' || it.opt === 'drink' || it.opt === 'hotpot' || it.opt === 'hotpot-veg' || /^choice:[^|]+(\|[^|]+)+$/.test(it.opt)))
+    throw new Error('「擇一」選項至少要兩個，用 | 分開，例如 原味|辣味');
+  if (it.opt === 'drink') {
+    if (it.hot === '' && it.cold === '') throw new Error('飲料至少要填熱價或冰價');
+    it.price = '';
+  } else {
+    if (it.price === '') throw new Error('請填價格');
+    it.hot = ''; it.cold = '';
+  }
+  return it;
 }
 // ===== 月報表（網頁示範與 Apps Script 共用）=====
 // d.orders: [{no, day:'yyyy-MM-dd', status, people, total}]
@@ -700,6 +751,23 @@ const Demo = (() => {
         o.deleted = true; save(); return { no: b.no };
       }
       if (b.action === 'marquee') { st.marquee = { zh: cleanMarquee(b.zh), vi: cleanMarquee(b.vi), en: cleanMarquee(b.en), speed: cleanSpeed(b.speed) }; save(); return clone(st.marquee); }
+      if (b.action === 'menuSave') {
+        const it = cleanItem(b.item || {}), nn = v => v === '' ? null : v;
+        let id = String((b.item || {}).id || '');
+        const obj = { cat: it.cat, name: it.name, hot: nn(it.hot), cold: nn(it.cold), price: nn(it.price), opt: it.opt, meal: it.meal, stock: nn(it.stock), on: it.on,
+          desc: it.desc, nameVi: it.nameVi, nameEn: it.nameEn, descVi: it.descVi, descEn: it.descEn };
+        if (id) { if (!map[id]) throw new Error('找不到品項'); Object.assign(map[id], obj); }
+        else {
+          let n = 0; menu.forEach(m => { const k = /^M(\d+)$/.exec(m.id); if (k) n = Math.max(n, Number(k[1])); });
+          id = 'M' + ('0' + (n + 1)).slice(-2);
+          const x = Object.assign({ id, photo: '' }, obj), last = menu.map(m => m.cat).lastIndexOf(it.cat);
+          menu.splice(last >= 0 ? last + 1 : menu.length, 0, x); map[id] = x;
+        }
+        save(); return { id };
+      }
+      if (b.action === 'menuDelete') { const i = menu.findIndex(m => m.id === b.id); if (i < 0) throw new Error('找不到品項'); menu.splice(i, 1); delete map[b.id]; return { id: b.id }; }
+      if (b.action === 'menuReorder') { const pos = {}; (b.ids || []).forEach((id, i) => pos[id] = i); menu.sort((x, y) => (pos[x.id] ?? 1e9) - (pos[y.id] ?? 1e9)); return { count: menu.length }; }
+      if (b.action === 'menuRenameCat') { const to = String(b.to || '').trim(); if (!to) throw new Error('請填分類名稱'); menu.forEach(m => { if (m.cat === b.from) m.cat = to; }); return { count: 1 }; }
       if (b.action === 'photo' || b.action === 'photoDelete') { if (!map[b.id]) throw new Error('找不到品項'); map[b.id].photo = b.action === 'photo' ? b.data : ''; return { id: b.id, photo: map[b.id].photo }; }
       throw new Error('未知的動作');
     },
@@ -1208,6 +1276,8 @@ function renderKitchen() {
       const busy = list.filter(t => t.total > 0 || t.people > 0).length;
       return `<div class="sec-t area-t">${esc(a)}<small>　${busy ? busy + ' 桌用餐中' : '全部空桌'}・共 ${list.length} 桌</small></div><div class="grid">${list.map(tcard).join('')}</div>`;
     }).join('');
+  } else if (S.ktab === 'menu') {
+    body = menuPanel();
   } else {
     body = settingsPanel();
   }
@@ -1217,6 +1287,7 @@ function renderKitchen() {
     ${soundBar()}
     <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
       <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button>
+      <button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button>
       <button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div>
     ${body}</div>`;
 }
@@ -1317,12 +1388,12 @@ async function printOrder(o) {
     else await browserPrint(c);
   } catch (e) {
     failToast('出單失敗：' + e.message);
-    if (S.view === 'kitchen' && S.ktab !== 'set') render();
+    if (S.view === 'kitchen' && liveTab()) render();
     throw e;
   }
   P.done.add(o.no);
   apiPost({ action: 'printed', pin: S.pin, nos: [o.no] }).catch(() => {});
-  if (S.view === 'kitchen' && S.ktab !== 'set' && !S.armed) render();
+  if (S.view === 'kitchen' && liveTab() && !S.armed) render();
 }
 let lastFail = 0;
 function failToast(t) { if (Date.now() - lastFail > 15000) { lastFail = Date.now(); toast(t, true); } }
@@ -1562,7 +1633,7 @@ function unlockSound() {
 document.addEventListener('pointerdown', () => {
   if (S.view !== 'kitchen' || soundReady()) return;
   unlockSound();
-  setTimeout(() => { if (S.view === 'kitchen' && S.ktab !== 'set' && !S.armed) render(); }, 700);
+  setTimeout(() => { if (S.view === 'kitchen' && liveTab() && !S.armed) render(); }, 700);
 }, true);
 let zhVoice;
 function pickVoice() {
@@ -1615,6 +1686,115 @@ function soundPanel() {
       <div class="fld"><button class="abtn main" data-act="stest">測試聲音</button></div>
       <p class="tip">廚房頁要保持開著，聲音才會響；手機音量記得調大。語音用手機內建的中文語音。</p>
     </section>`;
+}
+
+// ===== 菜單管理（廚房頁「菜單」分頁）=====
+const OPT_TYPES = [['', '一般餐點'], ['drink', '飲料（冷熱、甜度、冰塊）'], ['hotpot', '鍋物（飯或冬粉＋豬或牛）'], ['hotpot-veg', '素鍋（飯或冬粉）'], ['choice', '擇一選項（例：原味／辣味）']];
+const liveTab = () => S.ktab === 'orders' || S.ktab === 'tables';
+function priceText(m) {
+  return isDrinkItem(m) ? [m.hot != null ? '熱 ' + money(m.hot) : '', m.cold != null ? '冰 ' + money(m.cold) : ''].filter(Boolean).join('・') : money(m.price);
+}
+function mDraft(m) {
+  if (!m) return { cat: (S.menu[0] || {}).cat || '', newCat: false, name: '', opt: '', choices: '', hot: '', cold: '', price: '', meal: false, stock: '', on: true,
+    desc: '', nameVi: '', nameEn: '', descVi: '', descEn: '' };
+  const ch = optChoices(m), v = x => x == null ? '' : x;
+  return { id: m.id, cat: m.cat, newCat: false, name: m.name, opt: ch ? 'choice' : (m.opt || ''), choices: ch ? ch.join('|') : '',
+    hot: v(m.hot), cold: v(m.cold), price: v(m.price), meal: !!m.meal, stock: v(m.stock), on: m.on !== false,
+    desc: m.desc || '', nameVi: m.nameVi || (I18N_ITEMS[m.id] || [])[0] || '', nameEn: m.nameEn || (I18N_ITEMS[m.id] || [])[1] || '',
+    descVi: m.descVi || (I18N_DESC[m.id] || [])[0] || '', descEn: m.descEn || (I18N_DESC[m.id] || [])[1] || '' };
+}
+function draftItem(d) {
+  const opt = d.opt === 'choice' ? 'choice:' + String(d.choices).split(/[|｜／/]/).map(s => s.trim()).filter(Boolean).join('|') : d.opt;
+  return { id: d.id, cat: d.cat, name: d.name, opt, hot: d.hot, cold: d.cold, price: d.price, meal: d.meal, stock: d.stock, on: d.on,
+    desc: d.desc, nameVi: d.nameVi, nameEn: d.nameEn, descVi: d.descVi, descEn: d.descEn };
+}
+function menuPanel() {
+  if (!DEMO && S.kitchen.menuLock && !S.mpin) return `<div class="pinbox"><h2>菜單管理</h2><p style="color:var(--muted)">請輸入菜單管理密碼</p>
+    <input class="pin" id="mpin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" data-act="mpin">進入</button></div>`;
+  if (S.medit) return menuEditor();
+  const q = String(S.mq || '').trim().toLowerCase();
+  const cats = [...new Set(S.menu.map(m => m.cat))];
+  const body = cats.map((c, ci) => {
+    let list = S.menu.filter(m => m.cat === c);
+    if (q) list = list.filter(m => [m.name, m.nameVi, m.nameEn].join(' ').toLowerCase().includes(q));
+    if (!list.length) return '';
+    const head = S.mren === c
+      ? `<div class="mrename"><input class="sel" id="mrenin" value="${esc(c)}" maxlength="20"><button class="btn" data-act="mrensave" data-c="${esc(c)}">儲存</button><button class="btn alt" data-act="mrencancel">取消</button></div>`
+      : `<div class="sec-t area-t mcat"><span>${esc(c)}<small>　${list.length} 項</small></span><span class="mcact">${q ? '' : `<button data-act="mcatmv" data-c="${esc(c)}" data-d="-1" ${ci === 0 ? 'disabled' : ''} aria-label="分類上移">↑</button><button data-act="mcatmv" data-c="${esc(c)}" data-d="1" ${ci === cats.length - 1 ? 'disabled' : ''} aria-label="分類下移">↓</button>`}<button data-act="mcatren" data-c="${esc(c)}">改名</button></span></div>`;
+    return head + `<div class="mlist">${list.map((m, i) => mRow(m, i, list.length, !!q)).join('')}</div>`;
+  }).join('');
+  return `<div class="mtools"><input class="sel" id="mq" placeholder="搜尋品名" value="${esc(S.mq || '')}"><button class="btn" data-act="mnew">＋ 新增品項</button></div>
+    <p class="tip">點品名可以修改全部內容。改完立即生效，客人重新整理點餐頁就會看到；已送出的訂單維持原價。</p>
+    ${body || '<div class="center">找不到符合的品項</div>'}`;
+}
+function mRow(m, i, n, filtered) {
+  const so = m.stock != null && m.stock <= 0;
+  const tags = (m.on === false ? '<span class="ptag no">已下架</span>' : '') + (so ? '<span class="ptag no">售完</span>' : '')
+    + (m.stock > 0 ? `<span class="ptag">剩 ${m.stock} 份</span>` : '') + (m.meal ? '<span class="ptag ok">附餐</span>' : '');
+  return `<div class="mrow ${m.on === false || so ? 'off' : ''}">
+    <button class="minfo" data-act="medit" data-id="${esc(m.id)}"><b>${esc(m.name)}</b>${tags}<small>${esc(priceText(m))}</small></button>
+    <div class="macts">
+      <button data-act="msold" data-id="${esc(m.id)}">${so ? '恢復供應' : '售完'}</button>
+      <button data-act="mon" data-id="${esc(m.id)}">${m.on === false ? '上架' : '下架'}</button>
+      ${filtered ? '' : `<button data-act="mmv" data-id="${esc(m.id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="上移">↑</button><button data-act="mmv" data-id="${esc(m.id)}" data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="下移">↓</button>`}
+    </div></div>`;
+}
+function menuEditor() {
+  const d = S.medit, cats = [...new Set(S.menu.map(m => m.cat))];
+  const f = (label, html) => `<label class="fld">${label}${html}</label>`;
+  const inp = (k, ph, num) => `<input class="sel" data-mf="${k}" ${num ? 'type="number" inputmode="numeric" min="0"' : 'type="text"'} value="${esc(d[k] == null ? '' : d[k])}" placeholder="${esc(ph || '')}">`;
+  const sw = (k, label) => `<button class="swrow" data-act="mtog" data-k="${k}"><span>${label}</span><i class="sw ${d[k] ? 'on' : ''}"></i></button>`;
+  return `<div class="setc medit"><h3>${d.id ? '編輯品項' : '新增品項'}</h3>
+    ${f('分類', `<select class="sel" data-mf="catsel">${cats.map(c => `<option ${!d.newCat && c === d.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="__new" ${d.newCat ? 'selected' : ''}>＋ 新分類…</option></select>`)}
+    ${d.newCat ? f('新分類名稱', inp('cat', '例如：季節限定')) : ''}
+    ${f('品名（中文）', inp('name', '例如：招牌咖啡'))}
+    ${f('類型（決定客人點餐時要選什麼）', `<select class="sel" data-mf="opt">${OPT_TYPES.map(([v, n]) => `<option value="${v}" ${v === d.opt ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
+    ${d.opt === 'choice' ? f('選項（用 | 分開，至少兩個）', inp('choices', '原味|辣味')) : ''}
+    ${d.opt === 'drink' ? `<div class="mtwo">${f('熱價（不賣熱的留空）', inp('hot', '', 1))}${f('冰價（不賣冰的留空）', inp('cold', '', 1))}</div>` : f('價格', inp('price', '', 1))}
+    ${sw('meal', '附決明麥茶（主餐，可換飲品折抵）')}
+    ${sw('on', '上架（顯示在點餐頁）')}
+    ${f('剩餘份數（留空＝不限量，0＝售完）', inp('stock', '不限量', 1))}
+    ${f('說明（品名下方小字，可留空）', inp('desc'))}
+    <details class="mi18n" ${d.nameVi || d.nameEn ? 'open' : ''}><summary>越文／英文（留空就顯示中文）</summary>
+      ${f('越文品名', inp('nameVi'))}${f('英文品名', inp('nameEn'))}${f('越文說明', inp('descVi'))}${f('英文說明', inp('descEn'))}</details>
+    <div class="mfoot"><button class="btn alt" data-act="mcancel">取消</button><button class="btn" data-act="msave" ${S.busy ? 'disabled' : ''}>${S.busy ? '儲存中…' : '儲存'}</button></div>
+    ${d.id ? `<div class="mdel">${armBtn('mdel:' + d.id, '刪除這個品項', '再按一次確定刪除（舊訂單不受影響）', 'ghost')}</div>` : ''}
+  </div>`;
+}
+async function mCall(body, okMsg) {
+  S.busy = true; render();
+  let ok = false;
+  try {
+    await apiPost(Object.assign({ pin: S.pin, mpin: S.mpin }, body));
+    await loadMenu();
+    ok = true;
+    if (okMsg) toast(okMsg);
+  } catch (e) {
+    toast(e.message, true);
+    if (/菜單管理密碼/.test(e.message)) { S.mpin = ''; S.medit = null; }
+  }
+  S.busy = false; S.armed = null; render();
+  return ok;
+}
+async function mQuick(id, change, msg) {
+  const m = S.map[id];
+  if (!m || S.busy) return;
+  const it = draftItem(Object.assign(mDraft(m), change));
+  await mCall({ action: 'menuSave', item: it }, msg);
+}
+function mMove(id, d) {
+  const ids = S.menu.map(m => m.id), m = S.map[id];
+  const same = ids.filter(x => S.map[x].cat === m.cat), k = same.indexOf(id), other = same[k + d];
+  if (!other) return;
+  const a = ids.indexOf(id), b = ids.indexOf(other);
+  ids[a] = other; ids[b] = id;
+  mCall({ action: 'menuReorder', ids }, '');
+}
+function mCatMove(c, d) {
+  const cats = [...new Set(S.menu.map(m => m.cat))], k = cats.indexOf(c);
+  if (!cats[k + d]) return;
+  cats[k] = cats[k + d]; cats[k + d] = c;
+  mCall({ action: 'menuReorder', ids: cats.flatMap(x => S.menu.filter(m => m.cat === x).map(m => m.id)) }, '分類順序已更新');
 }
 
 // ===== 照片管理 =====
@@ -1792,7 +1972,7 @@ function startPolling() {
   if (S.view !== 'kitchen') return;
   poll = setInterval(async () => {
     if (!DEMO && !S.pin) return;
-    try { await loadKitchen(); if (!S.armed && S.ktab !== 'set') render(); } catch (e) {}
+    try { await loadKitchen(); if (!S.armed && liveTab()) render(); } catch (e) {}
   }, DEMO ? 2000 : 8000);
 }
 async function switchView(v) {
@@ -1840,6 +2020,7 @@ document.addEventListener('click', async e => {
     if (S.armed !== key) { S.armed = key; render(); setTimeout(() => { if (S.armed === key) { S.armed = null; render(); } }, 4000); return; }
     const [kind, val] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
     if (kind === 'delphoto') savePhoto(val, '', '照片已刪除');
+    else if (kind === 'mdel') { mCall({ action: 'menuDelete', id: val }, '已刪除品項').then(ok => { if (ok) { S.medit = null; render(); } }); }
     else if (kind === 'del') kAction(() => apiPost({ action: 'delete', pin: S.pin, no: val }), '已刪除');
     else if (kind === 'cancel') kAction(() => apiPost({ action: 'status', pin: S.pin, no: val, status: '已取消' }), '已取消，庫存已加回');
     else kAction(async () => { const r = await apiPost({ action: 'checkout', pin: S.pin, table: val }); }, '桌號 ' + val + ' 已結帳');
@@ -1856,6 +2037,19 @@ document.addEventListener('click', async e => {
     render(); enqueueUnprinted();
   }
   else if (a === 'pconn') serialConnect();
+  else if (a === 'mpin') { const v = $('#mpin').value.trim(); if (v) { S.mpin = v; render(); } }
+  else if (a === 'mnew') { S.medit = mDraft(null); render(); window.scrollTo(0, 0); }
+  else if (a === 'medit') { const m = S.map[el.dataset.id]; if (m) { S.medit = mDraft(m); render(); window.scrollTo(0, 0); } }
+  else if (a === 'mcancel') { S.medit = null; render(); }
+  else if (a === 'mtog') { S.medit[el.dataset.k] = !S.medit[el.dataset.k]; render(); }
+  else if (a === 'msave') { if (!S.busy) mCall({ action: 'menuSave', item: draftItem(S.medit) }, '已儲存').then(ok => { if (ok) { S.medit = null; render(); } }); }
+  else if (a === 'msold') { const m = S.map[el.dataset.id], so = m.stock != null && m.stock <= 0; mQuick(m.id, { stock: so ? '' : 0 }, so ? m.name + ' 已恢復供應' : m.name + ' 已設為售完'); }
+  else if (a === 'mon') { const m = S.map[el.dataset.id]; mQuick(m.id, { on: m.on === false }, m.on === false ? m.name + ' 已上架' : m.name + ' 已下架'); }
+  else if (a === 'mmv') { if (!S.busy) mMove(el.dataset.id, Number(el.dataset.d)); }
+  else if (a === 'mcatmv') { if (!S.busy) mCatMove(el.dataset.c, Number(el.dataset.d)); }
+  else if (a === 'mcatren') { S.mren = el.dataset.c; render(); const i = $('#mrenin'); if (i) i.focus(); }
+  else if (a === 'mrencancel') { S.mren = null; render(); }
+  else if (a === 'mrensave') { const to = $('#mrenin').value.trim(), from = el.dataset.c; S.mren = null; if (to && to !== from) mCall({ action: 'menuRenameCat', from, to }, '分類已改名'); else render(); }
   else if (a === 'sound') { unlockSound(); setTimeout(() => { beep(); say('聲音已開啟'); render(); }, 300); }
   else if (a === 'stest') { unlockSound(); setTimeout(() => { beep(); setTimeout(() => say('戶外 1 號桌，新訂單，3 項'), 600); }, 200); }
   else if (a === 'ptest') testPrint();
@@ -1867,11 +2061,19 @@ document.addEventListener('click', async e => {
   else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); if (S.view === 'admin') await loadMenu(); if (S.view === 'report') { await loadReport(); return; } render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
   else if (a === 'logout') { S.pin = ''; ss('pin', ''); S.kitchen = null; render(); }
 });
-document.addEventListener('input', e => { if (e.target.dataset.k === 'note' && S.draft) S.draft.note = e.target.value; });
+document.addEventListener('input', e => {
+  if (e.target.dataset.k === 'note' && S.draft) S.draft.note = e.target.value;
+  const mf = e.target.dataset.mf;
+  if (mf && S.medit && mf !== 'catsel' && mf !== 'opt') S.medit[mf] = e.target.value;
+  if (e.target.id === 'mq') { S.mq = e.target.value; render(); const q = $('#mq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+});
 document.addEventListener('change', async e => {
   const k = e.target.dataset.k;
   if (k === 'sdid') setOpt('sdid', e.target.value);
   if (k === 'rmonth') loadReport(e.target.value);
+  const mf = e.target.dataset.mf;
+  if (mf === 'catsel' && S.medit) { if (e.target.value === '__new') { S.medit.newCat = true; S.medit.cat = ''; } else { S.medit.newCat = false; S.medit.cat = e.target.value; } render(); }
+  if (mf === 'opt' && S.medit) { S.medit.opt = e.target.value; render(); }
   if (k === 'pmode') { P.mode = e.target.value; lsSet('print-mode', P.mode); if (P.mode === 'serial') { if (!serialSupported()) toast('這台裝置的 Chrome 不支援藍牙直連', true); else await serialAuto(); } render(); enqueueUnprinted(); }
   if (k === 'remindsec') { SND.remindSec = Number(e.target.value); lsSet('remind-sec', String(SND.remindSec)); SND.lastRemind = Date.now(); toast('已設定：每 ' + e.target.selectedOptions[0].text + '提醒一次'); }
   if (k === 'pscale') { P.scale = Number(e.target.value); lsSet('print-scale', String(P.scale)); toast('已改字體大小，按「測試列印」看看'); }
