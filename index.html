@@ -163,6 +163,20 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .cnotice{margin:8px 0 0}
 .cnote .cok{color:#3E7C52}
 .cnote .cshort{color:var(--red)}
+.hbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:6px 0 10px}
+.hbar label{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--muted);gap:4px}
+.hbar .sel{min-width:160px}
+.hsum{font-size:14px;color:var(--muted);margin:0 0 8px}
+.hcard{border-left-color:var(--accent)}
+.hcard.cxl{opacity:.7;border-left-color:var(--line)}
+.hno{font-size:12px;color:var(--muted);margin:-2px 0 6px}
+.badge.b-paid{background:#E3EFE6;color:#3E7C52}
+.badge.b-unpaid{background:#F6EBDD;color:#8C6A40}
+.hacts{display:flex;justify-content:flex-end;margin-top:8px}
+.hdel{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.hdrow{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.hdrow .pin{flex:1;min-width:120px;margin:0;font-size:16px;padding:8px 10px}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
 .dsum{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
 .kwrap .ctop{background:var(--bg)}
 .ctabwrap{display:flex;align-items:center;gap:6px;margin:4px 0 0}
@@ -758,7 +772,7 @@ const Demo = (() => {
     const live = list.filter(o => o.status !== '已取消');
     if (live.length) {
       const people = live.reduce((m, o) => Math.max(m, o.people), 0), minimum = people * st.minPerPerson;
-      checkouts.push({ time: new Date().toISOString(), table, people, total, minimum, due: Math.max(total, minimum), lang: live[0].lang || 'zh' });
+      checkouts.push({ time: new Date().toISOString(), table, people, total, minimum, due: Math.max(total, minimum), lang: live[0].lang || 'zh', nos: live.map(o => o.no) });
     }
     save();
     return { table, total, count };
@@ -782,6 +796,11 @@ const Demo = (() => {
           open: Object.keys(openT).map(k => ({ table: k, total: openT[k] })),
         }, map));
       }
+      if (p.action === 'history') {
+        const day = iso => { const d = new Date(iso); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+        const want = /^\d{4}-\d{2}-\d{2}$/.test(p.day || '') ? p.day : day(new Date().toISOString());
+        return clone({ day: want, orders: withLines(orders.filter(o => day(o.time) === want)) });
+      }
       if (p.action === 'orders') {
         const open = withLines(orders.filter(o => !o.paid));
         return clone({ orders: open.filter(o => !o.deleted), settings: st, tables: tables.map(t => Object.assign(summarize(t.id, open.filter(o => o.table === t.id)), { orders: undefined, area: t.area })) });
@@ -799,6 +818,21 @@ const Demo = (() => {
         if (!o) throw new Error('找不到訂單');
         if (o.status !== '已出餐' && o.status !== '已取消' && !o.paid) throw new Error('只有已出餐或已取消的單可以刪除');
         o.deleted = true; save(); return { no: b.no };
+      }
+      if (b.action === 'purge') {
+        const o = orders.find(x => x.no === b.no); // 示範版沒有密碼，輸入什麼都可以
+        if (!o) throw new Error('找不到訂單 ' + b.no);
+        const ls = items.filter(i => i.no === b.no);
+        if (o.status !== '已取消') ls.forEach(l => {
+          if (map[l.id] && map[l.id].stock != null) map[l.id].stock += l.qty;
+          if (l.drinkId && map[l.drinkId] && map[l.drinkId].stock != null) map[l.drinkId].stock += l.qty;
+        });
+        if (o.paid && o.status !== '已取消') {
+          const c = checkouts.find(x => (x.nos || []).includes(b.no));
+          if (c) { c.nos = c.nos.filter(n => n !== b.no); if (!c.nos.length) checkouts.splice(checkouts.indexOf(c), 1); else { c.total = Math.max(0, c.total - o.total); c.due = Math.max(c.total, c.minimum); } }
+        }
+        items = items.filter(i => i.no !== b.no); orders = orders.filter(x => x.no !== b.no);
+        save(); return { no: b.no, lines: ls.length };
       }
       if (b.action === 'marquee') { st.marquee = { zh: cleanMarquee(b.zh), vi: cleanMarquee(b.vi), en: cleanMarquee(b.en), speed: cleanSpeed(b.speed) }; save(); return clone(st.marquee); }
       if (b.action === 'menuSave') {
@@ -1354,7 +1388,7 @@ async function kOptim(kind, val, body, okMsg) {
 }
 function renderKitchen() {
   if (!DEMO && !S.pin) {
-    $('#app').innerHTML = `<div class="pinbox"><h2>廚房出單</h2><p style="color:var(--muted)">請輸入管理密碼</p>
+    $('#app').innerHTML = `<div class="pinbox"><h2>櫃台後台管理</h2><p style="color:var(--muted)">請輸入管理密碼</p>
       <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" data-act="pin">進入</button></div>`;
     return;
   }
@@ -1380,14 +1414,16 @@ function renderKitchen() {
     }).join('');
   } else if (S.ktab === 'order') {
     body = counterBody();
+  } else if (S.ktab === 'hist') {
+    body = histBody();
   } else if (S.ktab === 'menu') {
     body = menuPanel();
   } else {
     body = settingsPanel();
   }
   $('#app').innerHTML = `<div class="kwrap">
-    <div class="k-top"><div><h1>廚房出單</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
-      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+    <div class="k-top"><div><h1>櫃台後台管理</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
+      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
     <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
       <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button>
@@ -1911,7 +1947,7 @@ function renderAdmin() {
   const done = S.menu.filter(m => m.photo).length;
   $('#app').innerHTML = `<div class="wrap">
     <div class="k-top"><div><h1>照片管理</h1><small>已上傳 ${done} / ${S.menu.length} 項・照片存在 Google 雲端硬碟「Skyline 餐點照片」</small></div>
-      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房出單</a></div>
+      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回櫃台後台管理</a></div>
     <nav class="tabs">${cats.map((ct, i) => `<button data-act="cat" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
     ${cats.map((ct, i) => `<section class="cat" id="cat-${i}"><h2>${esc(ct)}</h2>${S.menu.filter(m => m.cat === ct).map(adminRow).join('')}</section>`).join('')}
     <div class="spacer"></div></div>`;
@@ -2020,7 +2056,7 @@ function renderReport() {
     <div style="display:flex;gap:6px;align-items:center">
       ${r ? `<select class="sel msel" data-k="rmonth">${r.months.map(m => `<option value="${m}" ${m === r.ym ? 'selected' : ''}>${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月</option>`).join('')}</select>` : ''}
       <button class="btn alt" data-act="rrefresh" aria-label="重新整理">↻</button>
-      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房出單</a></div></div>`;
+      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回櫃台後台管理</a></div></div>`;
   if (S.reportErr) { $('#app').innerHTML = `<div class="kwrap">${head}<div class="center">讀取失敗：${esc(S.reportErr)}<br>請按 ↻ 再試一次</div></div>`; return; }
   if (!r) { $('#app').innerHTML = `<div class="kwrap">${head}<div class="center">資料讀取中…</div></div>`; return; }
   const card = (label, value, sub) => `<div class="rcard"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -2105,6 +2141,54 @@ function counterBody() {
   </div>
   ${c.count ? `<div class="cartbar"><button data-act="cart"><span>${esc(S.table)}・${c.count} 項</span><span>${money(c.total)}　送單 ›</span></button></div>` : ''}`;
 }
+// ===== 點餐紀錄（後台「紀錄」分頁）：依日期看所有單，可永久刪除 =====
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+async function loadHist(day) {
+  S.hist = Object.assign(S.hist || {}, { day: day || (S.hist && S.hist.day) || todayStr(), loading: true, err: '' });
+  if (S.ktab === 'hist') render();
+  try { S.hist.data = await apiGet({ action: 'history', pin: S.pin, day: S.hist.day }); }
+  catch (e) { S.hist.err = e.message; S.hist.data = null; if (/密碼/.test(e.message)) { S.pin = ''; ss('pin', ''); } }
+  S.hist.loading = false;
+  if (S.view === 'kitchen' && S.ktab === 'hist') render();
+}
+function histBody() {
+  const h = S.hist;
+  if (!h) { setTimeout(() => loadHist(), 0); return '<div class="center">載入中…</div>'; }
+  const list = h.data ? h.data.orders.filter(o => !h.table || o.table === h.table).sort((a, b) => a.time < b.time ? 1 : -1) : [];
+  const live = list.filter(o => o.status !== '已取消');
+  const tables = h.data ? [...new Set(h.data.orders.map(o => o.table))] : [];
+  const card = o => `<div class="kcard hcard ${o.status === '已取消' ? 'cxl' : ''}">
+      <div class="ord-h"><span><b>#${esc(o.no.slice(-3))}</b>・${hhmm(o.time)}・${esc(o.table)}・${o.people} 人</span>
+        <span><span class="badge b-${esc(o.status)}">${esc(o.status)}</span> <span class="badge ${o.paid ? 'b-paid' : 'b-unpaid'}">${o.paid ? '已結帳' : '未結帳'}</span></span></div>
+      <div class="hno">單號 ${esc(o.no)}</div>
+      ${o.lines.map(lineRow).join('')}
+      <div class="sum big"><span>金額</span><span>${money(o.total)}</span></div>
+      ${S.purge === o.no ? `<div class="hdel"><div class="hint">永久刪除這張單（訂單和明細都會從試算表刪掉，無法復原）${o.paid && o.status !== '已取消' ? '，結帳紀錄會扣掉這張單的金額' : ''}${o.status !== '已取消' ? '，庫存會加回' : ''}。請再輸入一次管理密碼：</div>
+        <div class="hdrow"><input id="ppin" class="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="管理密碼"><button class="btn red" data-act="hpurge" data-no="${esc(o.no)}" ${S.busy ? 'disabled' : ''}>${S.busy ? '刪除中…' : '確認刪除'}</button><button class="btn alt" data-act="hpcancel">取消</button></div></div>`
+      : `<div class="hacts"><button class="abtn red" data-act="hpask" data-no="${esc(o.no)}">刪除</button></div>`}
+    </div>`;
+  return `<div class="hbar">
+      <label>日期<input type="date" class="sel" data-k="hday" value="${esc(h.day)}" max="${todayStr()}"></label>
+      <label>桌號<select class="sel" data-k="htable"><option value="">全部</option>${tables.map(x => `<option value="${esc(x)}" ${x === h.table ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      <button class="btn alt" data-act="hload" aria-label="重新整理">↻</button>
+    </div>
+    ${h.err ? `<div class="center">讀取失敗：${esc(h.err)}<br>請按 ↻ 再試一次</div>` : h.loading && !h.data ? '<div class="center">載入中…</div>'
+      : `<div class="hsum">${list.length} 張單・合計 ${money(live.reduce((s, o) => s + o.total, 0))}${list.length - live.length ? `（另有取消 ${list.length - live.length} 張，不計）` : ''}${h.loading ? '・更新中…' : ''}</div>
+      ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="center">這一天沒有點餐紀錄</div>'}`}`;
+}
+async function histPurge(no) {
+  const pin2 = ($('#ppin') || {}).value || '';
+  if (!pin2.trim()) return toast('請輸入管理密碼', true);
+  S.busy = true; render();
+  try {
+    await apiPost({ action: 'purge', pin: S.pin, pin2: pin2.trim(), no });
+    toast('已永久刪除 ' + no);
+    S.purge = null;
+    if (S.hist && S.hist.data) S.hist.data.orders = S.hist.data.orders.filter(o => o.no !== no);
+    loadKitchen().catch(() => {});
+  } catch (e) { toast(e.message, true); }
+  S.busy = false; render();
+}
 function counterMinNote(tInfo, adding) {
   const min = S.people * S.st.minPerPerson;
   const had = tInfo.orders.length ? `這桌已點 ${tInfo.orders.length} 張單・${money(tInfo.total)}，這次點的會加在同一桌。` : '';
@@ -2137,7 +2221,7 @@ function renderDemoBar() {
   $('#demobar').innerHTML = `<div class="demobar"><b>示範</b>
     ${S.view === 'customer' ? `<select data-k="demotable">${(S.tables.length ? S.tables : [S.table]).map(t => `<option value="${esc(t)}" ${t === S.table ? 'selected' : ''}>${esc(tLabel(t))}</option>`).join('')}</select>` : ''}
     <button class="${S.view === 'customer' ? 'on' : ''}" data-act="view" data-v="customer">顧客</button>
-    <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">廚房出單</button>
+    <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">櫃台後台管理</button>
     <button class="${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin">照片</button>
     <button class="${S.view === 'report' ? 'on' : ''}" data-act="view" data-v="report">報表</button>
     <button class="rst" data-act="demoreset">清除</button></div>`;
@@ -2190,7 +2274,7 @@ document.addEventListener('click', async e => {
   else if (a === 'refreshTable') { try { await loadTable(); renderSheet(); toast(tr('updated')); } catch (err) { toast(trMsg(err.message), true); } }
   else if (a === 'view') switchView(el.dataset.v);
   else if (a === 'demoreset') Demo.reset();
-  else if (a === 'ktab') { S.ktab = el.dataset.v; render(); }
+  else if (a === 'ktab') { S.ktab = el.dataset.v; S.purge = null; render(); if (S.ktab === 'hist' && S.hist && !S.hist.loading) loadHist(); }
   else if (a === 'kst') kOptim('status', [el.dataset.no, el.dataset.v], { action: 'status', no: el.dataset.no, status: el.dataset.v }, el.dataset.v === '已出餐' ? '已出餐' : '');
   else if (a === 'arm') {
     const key = el.dataset.key;
@@ -2234,6 +2318,10 @@ document.addEventListener('click', async e => {
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
   else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if (a === 'hload') loadHist();
+  else if (a === 'hpask') { S.purge = el.dataset.no; render(); const i = $('#ppin'); if (i) i.focus(); }
+  else if (a === 'hpcancel') { S.purge = null; render(); }
+  else if (a === 'hpurge') { if (!S.busy) histPurge(el.dataset.no); }
   else if (a === 'cnotice') { ss('cnotice', el.parentElement.open ? '0' : '1'); }
   else if (a === 'cpage') { const i = Number(el.dataset.i); if (i >= 0) { S.cat = i; render(); window.scrollTo(0, 0); } }
   else if (a === 'rrefresh') loadReport(S.report ? S.report.ym : '');
@@ -2251,6 +2339,8 @@ document.addEventListener('change', async e => {
   if (k === 'sdid') setOpt('sdid', e.target.value);
   if (k === 'rmonth') loadReport(e.target.value);
   if (k === 'ctable') counterSetTable(e.target.value);
+  if (k === 'hday' && e.target.value) { S.purge = null; loadHist(e.target.value); }
+  if (k === 'htable') { S.hist.table = e.target.value; S.purge = null; render(); }
   const mf = e.target.dataset.mf;
   if (mf === 'catsel' && S.medit) { if (e.target.value === '__new') { S.medit.newCat = true; S.medit.cat = ''; } else { S.medit.newCat = false; S.medit.cat = e.target.value; } render(); }
   if (mf === 'opt' && S.medit) { S.medit.opt = e.target.value; render(); }
@@ -2260,7 +2350,7 @@ document.addEventListener('change', async e => {
   if (k === 'upload' && e.target.files[0]) { const id = e.target.dataset.id; try { const data = await shrinkImage(e.target.files[0]); savePhoto(id, data, '照片已更新'); } catch (err) { toast(err.message, true); } }
   if (k === 'demotable') { S.table = e.target.value; restoreCart(); S.tableInfo = null; try { await loadTable(); } catch (err) {} render(); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('[data-act="pin"]').click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('[data-act="pin"]').click(); if (e.key === 'Enter' && e.target.id === 'ppin') { const b = $('[data-act="hpurge"]'); if (b) b.click(); } });
 
 (async function init() {
   renderDemoBar();
