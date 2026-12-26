@@ -156,6 +156,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .csel{margin-top:4px;font-size:17px;font-weight:700;color:var(--ink)}
 .cppl{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--muted);gap:4px}
 .cnote{font-size:13px;background:#F6EBDD;border-radius:8px;padding:6px 10px;margin-bottom:6px}
+.ctabwrap{display:flex;align-items:center;gap:6px;margin:4px 0 0}
+.ctabwrap .ctabs{flex:1;min-width:0;margin:0}
+.carr{flex:none;width:44px;height:44px;border-radius:50%;border:none;background:#E07A2F;color:#fff;font-size:28px;font-weight:800;line-height:1;padding:0 0 4px;cursor:pointer}
+.carr:disabled{background:#FBE9DA;color:#E9B48A}
 .ctabs{margin:4px 0 0}
 .ctabs button{font-size:18px;font-weight:800;padding:10px 18px;color:#C2611A;background:#FBE9DA}
 .ctabs button.on{background:#E07A2F;color:#fff}
@@ -2023,7 +2027,9 @@ function renderCounter() {
         <div class="cppl"><span>人數</span><div class="stepper"><button data-act="ppl" data-d="-1">−</button><b>${S.people || '—'}</b><button data-act="ppl" data-d="1">＋</button></div></div>
       </div>
       ${tInfo.orders.length ? `<div class="cnote">這桌已點 ${tInfo.orders.length} 張單・${money(tInfo.total)}，這次點的會加在同一桌</div>` : ''}
+      <div class="ctabwrap"><button class="carr" data-act="cpage" data-i="${S.cat - 1}" ${S.cat > 0 ? '' : 'disabled'} aria-label="上一個分類">‹</button>
       <nav class="tabs ctabs">${cats.map((ct, i) => `<button class="${i === S.cat ? 'on' : ''}" data-act="cpage" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
+      <button class="carr" data-act="cpage" data-i="${S.cat + 1 < cats.length ? S.cat + 1 : -1}" ${S.cat + 1 < cats.length ? '' : 'disabled'} aria-label="下一個分類">›</button></div>
     </div>
     <div class="cpage">
       <div class="chead"><h2>${esc(cur)}</h2><span>第 ${S.cat + 1} / ${cats.length} 頁</span></div>
