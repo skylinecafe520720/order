@@ -116,6 +116,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .kcard.s-製作中{border-left-color:var(--accent)}
 .kcard.s-已出餐{border-left-color:var(--green);opacity:.75}
 .kcard .acts{display:flex;gap:6px;margin-top:8px}
+.kmin{margin-top:6px;font-size:13px;line-height:1.45;color:var(--red);background:#FBEDEA;border-radius:8px;padding:6px 9px}
+.kmin.ok{color:#3E7C52;background:#E9F3EC}
 .kcard .acts button{flex:1;border-radius:9px;padding:9px;font-weight:700;background:var(--ink);color:#fff}
 .kcard .acts button.ghost{flex:none;background:#fff;color:var(--red);border:1.5px solid #E5C7BF}
 .kcard .acts button.armed{background:var(--red);color:#fff}
@@ -1446,8 +1448,17 @@ function kcard(o) {
     <div class="ord-h"><span><b>${esc(tLabel(o.table))}</b>・${o.people} 人・#${esc(o.no.slice(-3))}${tags}</span><span>${hhmm(o.time)}・${ago(o.time)}</span></div>
     ${o.lines.map(l => `<div class="kl"><b>${l.qty}×</b>${esc(l.name)}${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</div>`).join('')}
     <div class="ord-h" style="margin-top:6px"><span class="badge b-${esc(o.status)}">${esc(o.status)}</span><span>${money(o.total)}</span></div>
+    ${o.status === '已取消' ? '' : kMinLine(o.table)}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
   </div>`;
+}
+// 這桌目前的低消狀態：未達低消時，結帳以低消金額計
+function kMinLine(table) {
+  const tb = S.kitchen && S.kitchen.tables.find(x => x.table === table);
+  if (!tb || !tb.people) return '';
+  const due = Math.max(tb.total, tb.minimum);
+  if (tb.total >= tb.minimum) return `<div class="kmin ok">本桌累計 ${money(tb.total)}・已達低消</div>`;
+  return `<div class="kmin">本桌累計 ${money(tb.total)}・低消 ${tb.people} 人 × ${money(S.st.minPerPerson)} = ${money(tb.minimum)}<br><b>未達低消，結帳以 ${money(due)} 計（補差 ${money(due - tb.total)}）</b></div>`;
 }
 function tcard(t) {
   const idle = !t.total && !t.people;
