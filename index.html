@@ -190,6 +190,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .pres small{font-size:13px;color:var(--muted)}
 .pres .pshort{font-size:16px;font-weight:800;color:var(--red)}
 .pres .pmuted{font-size:13px;color:var(--muted)}
+.opst{font-weight:800;margin:2px 0 10px;font-size:15px}
+.opst.on{color:#3E7C52}
+.opst.off{color:var(--red)}
+.kpaused{color:#fff;background:var(--red);border-radius:6px;padding:1px 7px}
 .dsum{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
 .kwrap .ctop{background:var(--bg)}
 .ctabwrap{display:flex;align-items:center;gap:6px;margin:4px 0 0}
@@ -738,9 +742,9 @@ const Demo = (() => {
   let orders = [], items = [], checkouts = [];
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    if (d) { orders = d.orders || []; items = d.items || []; if (d.mq) st.marquee = d.mq; checkouts = d.checkouts || []; menu.forEach(m => { if (d.stock && m.id in d.stock) m.stock = d.stock[m.id]; }); }
+    if (d) { orders = d.orders || []; items = d.items || []; if (d.mq) st.marquee = d.mq; if (d.open === false) st.open = false; checkouts = d.checkouts || []; menu.forEach(m => { if (d.stock && m.id in d.stock) m.stock = d.stock[m.id]; }); }
   } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ orders, items, checkouts, mq: st.marquee, stock: Object.fromEntries(menu.map(m => [m.id, m.stock])) })); } catch (e) {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ orders, items, checkouts, mq: st.marquee, open: st.open, stock: Object.fromEntries(menu.map(m => [m.id, m.stock])) })); } catch (e) {} };
   const withLines = os => os.map(o => Object.assign({}, o, { lines: items.filter(i => i.no === o.no) }));
   function summarize(table, os) {
     const live = os.filter(o => o.status !== '已取消');
@@ -837,6 +841,7 @@ const Demo = (() => {
         o.deleted = true; save(); return { no: b.no };
       }
       if (b.action === 'refreshCache') return { cleared: 4 };
+      if (b.action === 'setOpen') { st.open = !!b.open; save(); return { open: st.open }; }
       if (b.action === 'purge') {
         const o = orders.find(x => x.no === b.no); // 示範版沒有密碼，輸入什麼都可以
         if (!o) throw new Error('找不到訂單 ' + b.no);
@@ -1460,7 +1465,7 @@ function renderKitchen() {
     body = settingsPanel();
   }
   $('#app').innerHTML = `<div class="kwrap">
-    <div class="k-top"><div><h1>櫃台後台管理</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
+    <div class="k-top"><div><h1>櫃台後台管理</h1><small>${S.kitchen.settings && S.kitchen.settings.open === false ? '<b class="kpaused">暫停點餐中</b>・' : ''}${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
       <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button><button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
     ${body}</div>`;
@@ -1769,6 +1774,16 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ----- 設定頁：印單＋跑馬燈 -----
 function swBtn(k, on, label) { return `<button class="swrow" data-act="pset" data-k="${k}"><span>${label}</span><i class="sw ${on ? 'on' : ''}"></i></button>`; }
+// 營業狀態開關：開始營業時自動重讀一次試算表
+function openPanel() {
+  const on = !(S.kitchen && S.kitchen.settings && S.kitchen.settings.open === false);
+  return `<section class="setc"><h3>🏪 營業狀態</h3>
+      <div class="opst ${on ? 'on' : 'off'}">${on ? '● 營業中：客人可以掃碼點餐' : '● 暫停點餐：客人會看到「目前暫停點餐，請洽 1F 櫃檯」'}</div>
+      ${on ? `<button class="btn alt" data-act="setopen" data-v="0" ${S.busy ? 'disabled' : ''}>${S.busy ? '處理中…' : '暫停點餐'}</button>`
+           : `<button class="btn" data-act="setopen" data-v="1" ${S.busy ? 'disabled' : ''}>${S.busy ? '開店中，正在重讀資料…' : '開始營業'}</button>`}
+      <p class="tip">按「開始營業」時會自動重讀一次菜單、桌號、設定（約 2～3 秒），開店後第一位客人也能很快看到菜單。<br>打烊前 1 小時可以按「暫停點餐」。</p>
+    </section>`;
+}
 function settingsPanel() {
   const m = (S.kitchen.settings && S.kitchen.settings.marquee) || { zh: '', vi: '', en: '', speed: '標準' };
   return `<div class="setp">
@@ -1785,6 +1800,7 @@ function settingsPanel() {
         客人用越文點餐時，單上的品項會中文、越文都印。</p>
     </section>
     ${soundPanel()}
+    ${openPanel()}
     <section class="setc"><h3>🔄 重新讀取試算表</h3>
       <p class="tip">為了讓網頁更快，菜單、桌號、設定會暫存起來。在後台「菜單」分頁改、或直接用 Google 試算表手動改，都會自動更新。<br>
         如果是用其他方式改（匯入檔案、外掛、公式從別的檔案抓），或改了之後網頁還是舊的，按一下這個按鈕就會全部重讀。<br>
@@ -2398,6 +2414,19 @@ document.addEventListener('click', async e => {
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
   else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if (a === 'setopen') {
+    if (S.busy) return;
+    const open = el.dataset.v === '1';
+    S.busy = true; render();
+    try {
+      await apiPost({ action: 'setOpen', pin: S.pin, open });
+      S.needMenu = true; S.kver = (S.kver || 0) + 1;
+      await loadKitchen();
+      if (S.table && S.counterReady) S.tableInfo = kitchenTableInfo(S.table);
+      toast(open ? '已開始營業，資料已重新讀取' : '已暫停點餐');
+    } catch (err) { toast(err.message, true); }
+    S.busy = false; render();
+  }
   else if (a === 'refreshAll') {
     if (S.busy) return;
     S.busy = true; render();
