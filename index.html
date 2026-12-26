@@ -157,6 +157,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .cppl{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--muted);gap:4px}
 .cnote{font-size:13px;background:#F6EBDD;border-radius:8px;padding:6px 10px;margin-bottom:6px}
 .kwrap .cwrap{padding:0}
+.cnotice{margin:8px 0 0}
+.cnote .cok{color:#3E7C52}
+.cnote .cshort{color:var(--red)}
 .dsum{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
 .kwrap .ctop{background:var(--bg)}
 .ctabwrap{display:flex;align-items:center;gap:6px;margin:4px 0 0}
@@ -2044,11 +2047,18 @@ function counterBody() {
         <label>桌號${tableSel}</label>
         <div class="cppl"><span>人數</span><div class="stepper"><button data-act="ppl" data-d="-1">−</button><b>${S.people || '—'}</b><button data-act="ppl" data-d="1">＋</button></div></div>
       </div>
-      ${tInfo.orders.length ? `<div class="cnote">這桌已點 ${tInfo.orders.length} 張單・${money(tInfo.total)}，這次點的會加在同一桌</div>` : ''}
+      ${counterMinNote(tInfo, c.total)}
       <div class="ctabwrap"><button class="carr" data-act="cpage" data-i="${S.cat - 1}" ${S.cat > 0 ? '' : 'disabled'} aria-label="上一個分類">‹</button>
       <nav class="tabs ctabs">${cats.map((ct, i) => `<button class="${i === S.cat ? 'on' : ''}" data-act="cpage" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
       <button class="carr" data-act="cpage" data-i="${S.cat + 1 < cats.length ? S.cat + 1 : -1}" ${S.cat + 1 < cats.length ? '' : 'disabled'} aria-label="下一個分類">›</button></div>
     </div>
+    <details class="notice cnotice" ${ss('cnotice') === '0' ? '' : 'open'}><summary data-act="cnotice">注意事項（請提醒客人）</summary><ul>
+      <li>${esc(tr('n1', money(S.st.minPerPerson)))}</li>
+      <li>${esc(tr('n2'))}</li>
+      <li>${esc(tr('n3'))}</li>
+      <li>${esc(tr('n4', money(S.st.setDrinkDiscount)))}</li>
+      <li>${esc(tr('n5', money(S.st.footMealPrice)))}</li>
+    </ul></details>
     <div class="cpage">
       <div class="chead"><h2>${esc(cur)}</h2><span>第 ${S.cat + 1} / ${cats.length} 頁</span></div>
       <div class="cgrid">${S.menu.filter(m => m.cat === cur).map(m => cTile(m, counts[m.id])).join('')}</div>
@@ -2056,6 +2066,14 @@ function counterBody() {
     <div class="spacer"></div>
   </div>
   ${c.count ? `<div class="cartbar"><button data-act="cart"><span>${esc(S.table)}・${c.count} 項</span><span>${money(c.total)}　送單 ›</span></button></div>` : ''}`;
+}
+function counterMinNote(tInfo, adding) {
+  const min = S.people * S.st.minPerPerson;
+  const had = tInfo.orders.length ? `這桌已點 ${tInfo.orders.length} 張單・${money(tInfo.total)}，這次點的會加在同一桌。` : '';
+  if (!S.people) return `<div class="cnote">${had}請先選人數（每人低消 ${money(S.st.minPerPerson)}）</div>`;
+  const sum = tInfo.total + adding;
+  const st = sum >= min ? `<b class="cok">已達低消</b>` : `<b class="cshort">還差 ${money(min - sum)}</b>，結帳以 ${money(min)} 計`;
+  return `<div class="cnote">${had}低消 ${S.people} 人 × ${money(S.st.minPerPerson)} = ${money(min)}・含這次合計 ${money(sum)}・${st}</div>`;
 }
 function cTile(it, count) {
   const so = isSoldOut(it);
@@ -2178,6 +2196,7 @@ document.addEventListener('click', async e => {
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
   else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if (a === 'cnotice') { ss('cnotice', el.parentElement.open ? '0' : '1'); }
   else if (a === 'cpage') { const i = Number(el.dataset.i); if (i >= 0) { S.cat = i; render(); window.scrollTo(0, 0); } }
   else if (a === 'rrefresh') loadReport(S.report ? S.report.ym : '');
   else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); if (S.view === 'admin') await loadMenu(); if (S.view === 'report') { await loadReport(); return; } render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
