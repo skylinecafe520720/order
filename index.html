@@ -179,6 +179,17 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .hdrow{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .hdrow .pin{flex:1;min-width:120px;margin:0;font-size:16px;padding:8px 10px}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.paybox{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.plbl{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.psug{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.psug .abtn{flex:1 1 30%;padding:9px 4px;font-size:15px;font-weight:700}
+.psug .abtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.paybox .pin{margin:0 0 8px;font-size:17px;padding:9px 10px;text-align:right}
+.pres{min-height:44px;margin-bottom:8px;display:flex;flex-direction:column;justify-content:center}
+.pres .pchg{font-size:24px;font-weight:800;color:#3E7C52}
+.pres small{font-size:13px;color:var(--muted)}
+.pres .pshort{font-size:16px;font-weight:800;color:var(--red)}
+.pres .pmuted{font-size:13px;color:var(--muted)}
 .dsum{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
 .kwrap .ctop{background:var(--bg)}
 .ctabwrap{display:flex;align-items:center;gap:6px;margin:4px 0 0}
@@ -767,14 +778,17 @@ const Demo = (() => {
     o.status = status; save();
     return { no, status };
   }
-  function checkout(table) {
+  function checkout(table, received) {
     let total = 0, count = 0;
+    { const pre = orders.filter(o => o.table === table && !o.paid && o.status !== '已取消');
+      const tt = pre.reduce((s, o) => s + o.total, 0), mm = pre.reduce((m, o) => Math.max(m, o.people), 0) * st.minPerPerson;
+      const r = Math.round(Number(received) || 0); if (r && r < Math.max(tt, mm)) throw new Error('收款不足，還差 $' + (Math.max(tt, mm) - r)); }
     const list = orders.filter(o => o.table === table && !o.paid);
     list.forEach(o => { o.paid = true; count++; if (o.status !== '已取消') total += o.total; });
     const live = list.filter(o => o.status !== '已取消');
     if (live.length) {
       const people = live.reduce((m, o) => Math.max(m, o.people), 0), minimum = people * st.minPerPerson;
-      checkouts.push({ time: new Date().toISOString(), table, people, total, minimum, due: Math.max(total, minimum), lang: live[0].lang || 'zh', nos: live.map(o => o.no) });
+      checkouts.push({ time: new Date().toISOString(), table, people, total, minimum, due: Math.max(total, minimum), lang: live[0].lang || 'zh', nos: live.map(o => o.no), received: Math.round(Number(received) || 0) || '' });
     }
     save();
     return { table, total, count };
@@ -813,7 +827,7 @@ const Demo = (() => {
       await wait();
       if (b.action === 'order') return clone(placeOrder(b));
       if (b.action === 'status') return setStatus(b.no, b.status);
-      if (b.action === 'checkout') return checkout(b.table);
+      if (b.action === 'checkout') return checkout(b.table, b.received);
       if (b.action === 'printed') { orders.forEach(o => { if ((b.nos || []).includes(o.no)) o.printed = true; }); save(); return { count: 1 }; }
       if (b.action === 'delete') {
         const o = orders.find(x => x.no === b.no);
@@ -1471,8 +1485,36 @@ function tcard(t) {
       <div class="sum muted"><span>低消</span><span>${money(t.minimum)}</span></div>
       <div class="sum big"><span>應收</span><span>${money(due)}</span></div>
       ${due > t.total ? `<div class="hint">未達低消，補差 ${money(due - t.total)}</div>` : ''}
-      ${armBtn('pay:' + t.table, '結帳', '確認收款 ' + money(due) + '？', 'btn')}`}
+      ${S.payOpen === t.table ? payBox(t.table, due) : `<button class="btn" data-act="payopen" data-t="${esc(t.table)}">結帳</button>`}`}
   </div>`;
+}
+// ===== 結帳收款：預測客人會給的金額、算找零（新台幣）=====
+function paySuggest(due) {
+  const up = n => Math.ceil(due / n) * n;
+  const s = [due, due % 100 ? up(100) : due + 100, up(500), up(1000), up(1000) + 1000];
+  if (due < 1000) s.push(1000);
+  return [...new Set(s)].filter(v => v >= due).sort((a, b) => a - b).slice(0, 5);
+}
+function changeParts(n) {
+  const out = [];
+  [1000, 500, 100, 50, 10, 5, 1].forEach(d => { const c = Math.floor(n / d); if (c) { out.push(d + ' × ' + c); n -= c * d; } });
+  return out.join('・');
+}
+function changeHtml(due, recv) {
+  if (!recv) return '<span class="pmuted">點上面的金額，或輸入客人給的錢</span>';
+  if (recv < due) return `<span class="pshort">收款不足，還差 ${money(due - recv)}</span>`;
+  const ch = recv - due;
+  return ch ? `<span class="pchg">找零 ${money(ch)}</span><small>${changeParts(ch)}</small>` : '<span class="pchg">剛好，不用找零</span>';
+}
+function payBox(table, due) {
+  const r = S.payRecv || 0;
+  return `<div class="paybox">
+      <div class="plbl">客人付</div>
+      <div class="psug">${paySuggest(due).map(v => `<button class="abtn ${r === v ? 'on' : ''}" data-act="paysug" data-v="${v}">${v === due ? '剛好 ' : ''}${money(v)}</button>`).join('')}</div>
+      <input id="precv" class="pin" type="number" inputmode="numeric" min="0" step="1" placeholder="或輸入收款金額" value="${r || ''}" data-due="${due}">
+      <div class="pres" id="pres">${changeHtml(due, r)}</div>
+      <div class="hdrow"><button class="btn" data-act="payok" data-t="${esc(table)}" data-due="${due}">確認結帳</button><button class="btn alt" data-act="paycancel">取消</button></div>
+    </div>`;
 }
 async function kAction(fn, okMsg) {
   try { await fn(); if (okMsg) toast(okMsg); await loadKitchen(); }
@@ -1837,7 +1879,7 @@ function soundPanel() {
 
 // ===== 菜單管理（廚房頁「菜單」分頁）=====
 const OPT_TYPES = [['', '一般餐點'], ['drink', '飲料（冷熱、甜度、冰塊）'], ['hotpot', '鍋物（飯或冬粉＋豬或牛）'], ['hotpot-veg', '素鍋（飯或冬粉）'], ['choice', '擇一選項（例：原味／辣味）']];
-const liveTab = () => S.ktab === 'orders' || S.ktab === 'tables';
+const liveTab = () => (S.ktab === 'orders' || S.ktab === 'tables') && !S.payOpen; // 正在輸入收款時不要自動重畫
 function priceText(m) {
   return isDrinkItem(m) ? [m.hot != null ? '熱 ' + money(m.hot) : '', m.cold != null ? '冰 ' + money(m.cold) : ''].filter(Boolean).join('・') : money(m.price);
 }
@@ -2326,6 +2368,15 @@ document.addEventListener('click', async e => {
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
   else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if (a === 'payopen') { S.payOpen = el.dataset.t; S.payRecv = 0; render(); }
+  else if (a === 'paycancel') { S.payOpen = null; S.payRecv = 0; render(); }
+  else if (a === 'paysug') { S.payRecv = Number(el.dataset.v); render(); }
+  else if (a === 'payok') {
+    const due = Number(el.dataset.due), r = S.payRecv || 0, tb = el.dataset.t;
+    if (r && r < due) { toast('收款不足，還差 ' + money(due - r), true); return; }
+    S.payOpen = null; S.payRecv = 0;
+    kOptim('pay', tb, { action: 'checkout', table: tb, received: r || '' }, '桌號 ' + tb + ' 已結帳' + (r > due ? '，找零 ' + money(r - due) : ''));
+  }
   else if (a === 'hload') loadHist();
   else if (a === 'hpask') { S.purge = el.dataset.no; render(); const i = $('#ppin'); if (i) i.focus(); }
   else if (a === 'hpcancel') { S.purge = null; render(); }
@@ -2357,6 +2408,13 @@ document.addEventListener('change', async e => {
   if (k === 'pscale') { P.scale = Number(e.target.value); lsSet('print-scale', String(P.scale)); toast('已改字體大小，按「測試列印」看看'); }
   if (k === 'upload' && e.target.files[0]) { const id = e.target.dataset.id; try { const data = await shrinkImage(e.target.files[0]); savePhoto(id, data, '照片已更新'); } catch (err) { toast(err.message, true); } }
   if (k === 'demotable') { S.table = e.target.value; restoreCart(); S.tableInfo = null; try { await loadTable(); } catch (err) {} render(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'precv') return;
+  S.payRecv = Math.max(0, Math.round(Number(e.target.value) || 0));
+  const due = Number(e.target.dataset.due), box = $('#pres');
+  if (box) box.innerHTML = changeHtml(due, S.payRecv);
+  document.querySelectorAll('[data-act="paysug"]').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === S.payRecv));
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('[data-act="pin"]').click(); if (e.key === 'Enter' && e.target.id === 'ppin') { const b = $('[data-act="hpurge"]'); if (b) b.click(); } });
 
