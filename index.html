@@ -836,6 +836,7 @@ const Demo = (() => {
         if (o.status !== '已出餐' && o.status !== '已取消' && !o.paid) throw new Error('只有已出餐或已取消的單可以刪除');
         o.deleted = true; save(); return { no: b.no };
       }
+      if (b.action === 'refreshCache') return { cleared: 4 };
       if (b.action === 'purge') {
         const o = orders.find(x => x.no === b.no); // 示範版沒有密碼，輸入什麼都可以
         if (!o) throw new Error('找不到訂單 ' + b.no);
@@ -1784,6 +1785,12 @@ function settingsPanel() {
         客人用越文點餐時，單上的品項會中文、越文都印。</p>
     </section>
     ${soundPanel()}
+    <section class="setc"><h3>🔄 重新讀取試算表</h3>
+      <p class="tip">為了讓網頁更快，菜單、桌號、設定會暫存起來。在後台「菜單」分頁改、或直接用 Google 試算表手動改，都會自動更新。<br>
+        如果是用其他方式改（匯入檔案、外掛、公式從別的檔案抓），或改了之後網頁還是舊的，按一下這個按鈕就會全部重讀。<br>
+        「設定」表（低消、密碼、跑馬燈）就算沒按，最多 10 分鐘也會自動更新。</p>
+      <button class="btn" data-act="refreshAll" ${S.busy ? 'disabled' : ''}>${S.busy ? '讀取中…' : '重新讀取試算表'}</button>
+    </section>
     <section class="setc"><h3>📢 點餐頁跑馬燈</h3>
       <p class="tip">一行一則，最多 5 則；全部清空就不顯示。越文、英文空白時顯示中文。</p>
       <label class="fld">中文<textarea class="sel" id="mqzh" rows="3" placeholder="例如：今日推薦 招牌咖啡 $160">${esc(m.zh)}</textarea></label>
@@ -2391,6 +2398,18 @@ document.addEventListener('click', async e => {
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
   else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if (a === 'refreshAll') {
+    if (S.busy) return;
+    S.busy = true; render();
+    try {
+      await apiPost({ action: 'refreshCache', pin: S.pin });
+      S.needMenu = true; S.kver = (S.kver || 0) + 1;
+      await loadKitchen();
+      if (S.table && S.counterReady) S.tableInfo = kitchenTableInfo(S.table);
+      toast('已重新讀取試算表，資料都是最新的');
+    } catch (err) { toast(err.message, true); }
+    S.busy = false; render();
+  }
   else if (a === 'payopen') { S.payOpen = el.dataset.t; S.payRecv = 0; render(); }
   else if (a === 'paycancel') { S.payOpen = null; S.payRecv = 0; render(); }
   else if (a === 'paysug') { S.payRecv = Number(el.dataset.v); render(); }
