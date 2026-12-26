@@ -238,6 +238,17 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .mrow:last-child{border-bottom:0}
 .mrow.off .minfo b{color:var(--muted);text-decoration:line-through}
 .minfo{flex:1;min-width:0;text-align:left;padding:2px 0}
+.mthumb{position:relative;flex:none;width:52px;height:52px;border-radius:10px;overflow:hidden;background:#F6EBDD;border:1.5px dashed #D9C2A3;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mthumb:not(.none){border-style:solid;border-color:var(--line)}
+.mthumb span{font-size:11px;font-weight:700;color:#8C6A40;text-align:center;line-height:1.2}
+.mthumb input,.mpacts label input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.mthumb .mimg{width:100%;height:100%;object-fit:cover}
+.mphoto{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin:4px 0 12px}
+.mpimg{width:120px;height:120px;border-radius:12px;object-fit:cover;background:#F6EBDD}
+.mpimg.none{display:flex;align-items:center;justify-content:center;font-size:13px;color:#8C6A40;border:1.5px dashed #D9C2A3}
+.mpacts{display:flex;flex-direction:column;gap:6px}
+.mpacts label{position:relative;cursor:pointer}
+.mphoto .urlrow{flex-basis:100%}
 .minfo b{font-size:15px}
 .minfo small{display:block;color:var(--accent-d);font-weight:700;font-size:13px;margin-top:2px}
 .macts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
@@ -691,13 +702,13 @@ const I18N_CATS = {
 const qs = new URLSearchParams(location.search);
 const DEMO = !SCRIPT_URL || SCRIPT_URL.indexOf('/*') === 0;
 const S = {
-  view: qs.has('counter') ? 'kitchen' : qs.has('report') ? 'report' : qs.has('admin') ? 'admin' : qs.has('kitchen') ? 'kitchen' : 'customer',
+  view: qs.has('counter') || qs.has('admin') ? 'kitchen' : qs.has('report') ? 'report' : qs.has('kitchen') ? 'kitchen' : 'customer',
   report: null, reportErr: '',
   menu: [], map: {}, st: {}, tables: [],
   table: (qs.get('table') || '').trim(),
   people: 0, cart: [], tableInfo: null,
   sheet: null, draft: null, busy: false, lastOrder: null,
-  kitchen: null, ktab: qs.has('counter') ? 'order' : 'orders', pin: '', seen: null, armed: null,
+  kitchen: null, ktab: qs.has('counter') ? 'order' : qs.has('admin') ? 'menu' : 'orders', pin: '', seen: null, armed: null,
 };
 if (DEMO && !S.table) S.table = TABLE_SEED[0][0];
 
@@ -1466,7 +1477,7 @@ function renderKitchen() {
   }
   $('#app').innerHTML = `<div class="kwrap">
     <div class="k-top"><div><h1>櫃台後台管理</h1><small>${S.kitchen.settings && S.kitchen.settings.open === false ? '<b class="kpaused">暫停點餐中</b>・' : ''}${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
-      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button><button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button><button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
     ${body}</div>`;
 }
@@ -1957,20 +1968,35 @@ function menuPanel() {
     return head + `<div class="mlist">${list.map((m, i) => mRow(m, i, list.length, !!q)).join('')}</div>`;
   }).join('');
   return `<div class="mtools"><input class="sel" id="mq" placeholder="搜尋品名" value="${esc(S.mq || '')}"><button class="btn" data-act="mnew">＋ 新增品項</button></div>
-    <p class="tip">點品名可以修改全部內容。改完立即生效，客人重新整理點餐頁就會看到；已送出的訂單維持原價。</p>
+    <p class="tip">點品名可以修改全部內容；點左邊小圖可以直接上傳或換照片（已上傳 ${S.menu.filter(m => m.photo).length} / ${S.menu.length} 張）。改完立即生效，客人重新整理點餐頁就會看到；已送出的訂單維持原價。</p>
     ${body || '<div class="center">找不到符合的品項</div>'}`;
 }
 function mRow(m, i, n, filtered) {
   const so = m.stock != null && m.stock <= 0;
   const tags = (m.on === false ? '<span class="ptag no">已下架</span>' : '') + (so ? '<span class="ptag no">售完</span>' : '')
     + (m.stock > 0 ? `<span class="ptag">剩 ${m.stock} 份</span>` : '') + (m.meal ? '<span class="ptag ok">附餐</span>' : '');
+  const busy = S.upId === m.id;
   return `<div class="mrow ${m.on === false || so ? 'off' : ''}">
+    <label class="mthumb ${m.photo ? '' : 'none'}" title="${m.photo ? '換照片' : '上傳照片'}">${busy ? '<span>上傳中…</span>' : m.photo ? photoTag(m.photo, 'mimg') : '<span>＋照片</span>'}<input type="file" accept="image/*" data-k="upload" data-id="${esc(m.id)}" ${busy ? 'disabled' : ''}></label>
     <button class="minfo" data-act="medit" data-id="${esc(m.id)}"><b>${esc(m.name)}</b>${tags}<small>${esc(priceText(m))}</small></button>
     <div class="macts">
       <button data-act="msold" data-id="${esc(m.id)}">${so ? '恢復供應' : '售完'}</button>
       <button data-act="mon" data-id="${esc(m.id)}">${m.on === false ? '上架' : '下架'}</button>
       ${filtered ? '' : `<button data-act="mmv" data-id="${esc(m.id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="上移">↑</button><button data-act="mmv" data-id="${esc(m.id)}" data-d="1" ${i === n - 1 ? 'disabled' : ''} aria-label="下移">↓</button>`}
     </div></div>`;
+}
+// 品項照片（菜單分頁）：上傳、貼網址、刪除，照片存在 Google 雲端硬碟「Skyline 餐點照片」
+function editorPhoto(id) {
+  const it = S.map[id] || {}, busy = S.upId === id;
+  return `<div class="mphoto">
+      ${it.photo ? photoTag(it.photo, 'mpimg') : '<div class="mpimg none">還沒有照片</div>'}
+      <div class="mpacts">
+        <label class="abtn main">${busy ? '上傳中…' : it.photo ? '換照片' : '上傳照片'}<input type="file" accept="image/*" data-k="upload" data-id="${esc(id)}" ${busy ? 'disabled' : ''}></label>
+        <button class="abtn" data-act="urlbox" data-id="${esc(id)}">貼網址</button>
+        ${it.photo ? `<button class="abtn red" data-act="arm" data-key="delphoto:${esc(id)}">${S.armed === 'delphoto:' + id ? '確定刪除？' : '刪除照片'}</button>` : ''}
+      </div>
+      ${S.urlId === id ? `<div class="urlrow"><input id="urlin" placeholder="https://… 圖片網址"><button class="abtn main" data-act="urlsave" data-id="${esc(id)}">儲存</button></div>` : ''}
+    </div>`;
 }
 function menuEditor() {
   const d = S.medit, cats = [...new Set(S.menu.map(m => m.cat))];
@@ -1980,6 +2006,7 @@ function menuEditor() {
   return `<div class="setc medit"><h3>${d.id ? '編輯品項' : '新增品項'}</h3>
     ${f('分類', `<select class="sel" data-mf="catsel">${cats.map(c => `<option ${!d.newCat && c === d.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="__new" ${d.newCat ? 'selected' : ''}>＋ 新分類…</option></select>`)}
     ${d.newCat ? f('新分類名稱', inp('cat', '例如：季節限定')) : ''}
+    ${d.id ? editorPhoto(d.id) : '<p class="tip">照片：新增品項儲存後，再點這個品項就能上傳照片。</p>'}
     ${f('品名（中文）', inp('name', '例如：招牌咖啡'))}
     ${f('類型（決定客人點餐時要選什麼）', `<select class="sel" data-mf="opt">${OPT_TYPES.map(([v, n]) => `<option value="${v}" ${v === d.opt ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     ${d.opt === 'choice' ? f('選項（用 | 分開，至少兩個）', inp('choices', '原味|辣味')) : ''}
@@ -2318,7 +2345,6 @@ function renderDemoBar() {
     ${S.view === 'customer' ? `<select data-k="demotable">${(S.tables.length ? S.tables : [S.table]).map(t => `<option value="${esc(t)}" ${t === S.table ? 'selected' : ''}>${esc(tLabel(t))}</option>`).join('')}</select>` : ''}
     <button class="${S.view === 'customer' ? 'on' : ''}" data-act="view" data-v="customer">顧客</button>
     <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">櫃台後台管理</button>
-    <button class="${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin">照片</button>
     <button class="${S.view === 'report' ? 'on' : ''}" data-act="view" data-v="report">報表</button>
     <button class="rst" data-act="demoreset">清除</button></div>`;
   document.documentElement.style.setProperty('--dbh', $('#demobar').offsetHeight + 'px');
