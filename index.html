@@ -798,7 +798,8 @@ const Demo = (() => {
   return {
     async get(p) {
       await wait();
-      if (p.action === 'menu') return clone({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id), tableAreas: tables.filter(t => t.on).map(t => ({ id: t.id, area: t.area })) });
+      const menuPay = () => ({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id), tableAreas: tables.filter(t => t.on).map(t => ({ id: t.id, area: t.area })) });
+      if (p.action === 'menu') return clone(Object.assign(menuPay(), p.table ? { tableInfo: summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))) } : {}));
       if (p.action === 'table') return clone(summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))));
       if (p.action === 'report') {
         const day = iso => { const d = new Date(iso); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
@@ -819,7 +820,7 @@ const Demo = (() => {
       }
       if (p.action === 'orders') {
         const open = withLines(orders.filter(o => !o.paid));
-        return clone({ orders: open.filter(o => !o.deleted), settings: st, tables: tables.map(t => Object.assign(summarize(t.id, open.filter(o => o.table === t.id)), { orders: undefined, area: t.area })) });
+        return clone(Object.assign({ orders: open.filter(o => !o.deleted), settings: st, tables: tables.map(t => Object.assign(summarize(t.id, open.filter(o => o.table === t.id)), { orders: undefined, area: t.area })) }, p.withMenu ? { menuPayload: menuPay() } : {}));
       }
       throw new Error('未知的動作');
     },
@@ -891,9 +892,25 @@ async function apiPost(b) {
 }
 
 // ===== 資料載入 =====
-async function loadMenu() {
-  const d = await apiGet({ action: 'menu' });
+function applyMenu(d) {
   S.menu = d.menu; S.map = buildMap(d.menu); S.st = d.settings; S.tables = d.tables; S.tablesFull = d.tableAreas || null;
+}
+// withTable：菜單和這桌資料一次拿（客人點餐頁用），少問一次後台
+async function loadMenu(withTable, restore) {
+  const d = await apiGet(withTable && S.table ? { action: 'menu', table: S.table } : { action: 'menu' });
+  applyMenu(d);
+  if (restore) restoreCart(); // 購物車要等菜單到了才能還原
+  if (d.tableInfo) {
+    S.tableInfo = d.tableInfo;
+    if (!S.people && S.tableInfo.people) { S.people = S.tableInfo.people; saveCart(); }
+  }
+}
+// 後台已經有全部未結帳的單，桌況直接從這裡算，不用另外問後台
+function kitchenTableInfo(table) {
+  const k = S.kitchen;
+  if (!k) return null;
+  const tb = k.tables.find(x => x.table === table) || { table, total: 0, people: 0, minimum: 0, hasMeal: false };
+  return Object.assign({}, tb, { orders: k.orders.filter(o => o.table === table && o.status !== '已取消') });
 }
 async function loadTable() {
   if (!S.table) return;
@@ -1286,7 +1303,8 @@ async function submitOrder() {
     S.cart = []; saveCart();
     S.lastOrder = res;
     S.busy = false;
-    await Promise.all([loadMenu(), loadTable()]).catch(() => {});
+    if (S.view === 'kitchen') { S.needMenu = true; await loadKitchen().catch(() => {}); if (!S.tableInfo || !S.tableInfo.orders.some(o => o.no === res.orderNo)) await loadTable().catch(() => {}); }
+    else await loadMenu(true).catch(() => {});
     render();
     openSheet('done');
   } catch (e) {
@@ -1357,7 +1375,9 @@ function beep() {
 }
 async function loadKitchen() {
   const v = S.kver;
-  const k = await apiGet({ action: 'orders', pin: S.pin });
+  const wantMenu = !S.menu.length || S.needMenu;
+  const k = await apiGet(wantMenu ? { action: 'orders', pin: S.pin, withMenu: 1 } : { action: 'orders', pin: S.pin });
+  if (k.menuPayload) { applyMenu(k.menuPayload); S.needMenu = false; }
   // 讀取途中有按按鈕（畫面已先改好），這次讀到的是舊資料，不要蓋掉
   if (v !== S.kver || S.kpend) return;
   applyKitchen(k);
@@ -1367,6 +1387,7 @@ function applyKitchen(k) {
   const fresh = S.seen ? k.orders.filter(o => o.status === '新訂單' && !S.seen.includes(o.no)) : [];
   S.seen = k.orders.map(o => o.no);
   S.kitchen = k;
+  if (S.counterReady && S.table) S.tableInfo = kitchenTableInfo(S.table);
   if (fresh.length) announceNew(fresh);
   enqueueUnprinted();
   checkRemind();
@@ -2140,12 +2161,13 @@ function renderReport() {
 
 async function counterInit() {
   LANG = 'zh';
-  await loadMenu();
+  if (!S.menu.length) await loadMenu();
   S.cat = 0;
   const ids = S.tables;
   S.table = ids.includes(ss('ctable')) ? ss('ctable') : ids[0] || '';
   restoreCart();
-  try { await loadTable(); } catch (e) {}
+  if (S.kitchen) S.tableInfo = kitchenTableInfo(S.table);
+  else { try { await loadTable(); } catch (e) {} }
   S.counterReady = true;
 }
 // ===== 櫃台點餐（?counter=1）：店員幫客人點，一個分類一頁 =====
@@ -2254,8 +2276,9 @@ function cTile(it, count) {
     ${photoTag(it.photo, 'cimg')}${count ? `<i>${count}</i>` : ''}<b>${esc(it.name)}</b><span>${so ? '售完' : price}</span>${!so && it.stock != null && it.stock <= 5 ? `<em>剩 ${it.stock}</em>` : ''}</button>`;
 }
 async function counterSetTable(t) {
-  S.table = t; ss('ctable', t); restoreCart(); S.tableInfo = null;
-  render();
+  S.table = t; ss('ctable', t); restoreCart();
+  if (S.kitchen) { S.tableInfo = kitchenTableInfo(t); render(); return; }
+  S.tableInfo = null; render();
   try { await loadTable(); } catch (e) {}
   render();
 }
@@ -2292,7 +2315,7 @@ async function switchView(v) {
     if (v === 'kitchen') { if (DEMO || S.pin) await loadKitchen(); }
     else if (v === 'admin') { await loadMenu(); }
     else if (v === 'report') { if (!S.menu.length) await loadMenu(); if (DEMO || S.pin) await loadReport(); }
-    else { await loadMenu(); restoreCart(); await loadTable(); }
+    else { await loadMenu(true, true); }
   } catch (e) { toast(e.message, true); }
   render(); startPolling(); window.scrollTo(0, 0);
 }
@@ -2310,7 +2333,7 @@ document.addEventListener('click', async e => {
   else if (a === 'adddraft') { const name = itemName(S.map[S.draft.id]); addLine(JSON.parse(JSON.stringify(S.draft))); closeSheet(); render(); toast(tr('added', name)); }
   else if (a === 'lang') { setLang(el.dataset.v); render(); renderSheet(); }
   else if (a === 'catf') pickCat(Number(el.dataset.i));
-  else if (a === 'cart') { openSheet('cart'); try { await Promise.all([loadMenu(), loadTable()]); renderSheet(); } catch (err) {} }
+  else if (a === 'cart') { openSheet('cart'); try { if (S.view === 'kitchen') { S.needMenu = true; await loadKitchen(); } else await loadMenu(true); renderSheet(); } catch (err) {} }
   else if (a === 'cqty') {
     const l = S.cart[Number(el.dataset.i)];
     l.qty += Number(el.dataset.d);
@@ -2435,9 +2458,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
       if (DEMO || S.pin) { try { await loadKitchen(); } catch (e) { S.pin = ''; toast(e.message, true); } }
     } else {
       S.cat = Number(ss('cat')) || 0;
-      await loadMenu();
-      restoreCart();
-      await loadTable();
+      await loadMenu(true, true);
     }
     render();
     startPolling();
