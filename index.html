@@ -157,6 +157,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .cppl{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--muted);gap:4px}
 .cnote{font-size:13px;background:#F6EBDD;border-radius:8px;padding:6px 10px;margin-bottom:6px}
 .kwrap .cwrap{padding:0}
+.dsum{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
 .kwrap .ctop{background:var(--bg)}
 .ctabwrap{display:flex;align-items:center;gap:6px;margin:4px 0 0}
 .ctabwrap .ctabs{flex:1;min-width:0;margin:0}
@@ -939,6 +940,8 @@ const UI = {
   unpaid: ['尚未結帳的訂單', 'Đơn chưa thanh toán', 'Unpaid orders'],
   noOrders: ['這桌還沒有點餐', 'Bàn này chưa gọi món', 'No orders yet'],
   curTotal: ['目前合計', 'Tổng hiện tại', 'Current total'],
+  tableSum: ['本桌累計已點', 'Tổng bàn đã gọi', 'Table total so far'],
+  dueNow: ['結帳應收', 'Số tiền thanh toán', 'Amount due'],
   minimumOf: ['低消（{0} 人 × {1}）', 'Tối thiểu ({0} người × {1})', 'Minimum ({0} × {1})'],
   belowMin: ['未達低消，結帳時以 {0} 計', 'Chưa đạt mức tối thiểu, khi thanh toán sẽ tính {0}', 'Below the minimum; you will be charged {0}'],
   payAt: ['結帳請至 1F 櫃檯。', 'Vui lòng thanh toán tại quầy tầng 1.', 'Please pay at the 1F counter.'],
@@ -1247,9 +1250,22 @@ function sheetDone() {
       <div class="ok-big"><div class="tick">✓</div><div>${esc(tr('orderNo'))}</div><div class="no">${esc(o.orderNo)}</div><p style="color:var(--muted)">${esc(tr('willServe', S.table))}</p></div>
       ${o.lines.map(lineRow).join('')}
       <div class="sum big"><span>${esc(tr('total'))}</span><span>${money(o.total)}</span></div>
+      ${doneSummary()}
       <p style="font-size:13px;color:var(--muted)">${esc(tr('addMoreNote'))}</p>
     </div>
     <div class="sh-foot"><button class="btn" data-act="close">${esc(tr('backMenu'))}</button></div>`;
+}
+function doneSummary() {
+  const tb = S.tableInfo;
+  if (!tb || !tb.orders || !tb.orders.length) return '';
+  const minimum = tb.minimum || tb.people * S.st.minPerPerson;
+  const due = Math.max(tb.total, minimum);
+  return `<div class="dsum">
+      <div class="sum"><span>${esc(tr('tableSum'))}</span><span>${money(tb.total)}</span></div>
+      <div class="sum muted"><span>${esc(tr('minimumOf', tb.people, money(S.st.minPerPerson)))}</span><span>${money(minimum)}</span></div>
+      <div class="sum big"><span>${esc(tr('dueNow'))}</span><span>${money(due)}</span></div>
+      ${due > tb.total ? `<div class="hint">${esc(tr('belowMin', money(due)))}</div>` : ''}
+    </div>`;
 }
 function sheetTable() {
   const tb = S.tableInfo || { orders: [], total: 0, people: 0, minimum: 0 };
