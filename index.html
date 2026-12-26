@@ -108,7 +108,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .k-tabs button{flex:none;white-space:nowrap;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:7px 14px;font-weight:700}
 .k-tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .k-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.k-tabs2{margin:0}
+.k-tabs2{margin:0;flex-wrap:wrap;overflow:visible}
 .k-tabs2 button{padding:9px 16px;font-size:15px}
 .kwrap{max-width:1200px;margin:0 auto;padding:0 14px 40px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;align-items:start}
@@ -1423,11 +1423,8 @@ function renderKitchen() {
   }
   $('#app').innerHTML = `<div class="kwrap">
     <div class="k-top"><div><h1>櫃台後台管理</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
-      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button><button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
-    <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
-      <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button>
-</div>
     ${body}</div>`;
 }
 function armBtn(key, label, armedLabel, cls) {
