@@ -1306,14 +1306,51 @@ function beep() {
   } catch (e) {}
 }
 async function loadKitchen() {
+  const v = S.kver;
   const k = await apiGet({ action: 'orders', pin: S.pin });
+  // 讀取途中有按按鈕（畫面已先改好），這次讀到的是舊資料，不要蓋掉
+  if (v !== S.kver || S.kpend) return;
+  applyKitchen(k);
+  if (!S.menu.length) await loadMenu().catch(() => {});
+}
+function applyKitchen(k) {
   const fresh = S.seen ? k.orders.filter(o => o.status === '新訂單' && !S.seen.includes(o.no)) : [];
   S.seen = k.orders.map(o => o.no);
   S.kitchen = k;
   if (fresh.length) announceNew(fresh);
-  if (!S.menu.length) await loadMenu().catch(() => {});
   enqueueUnprinted();
   checkRemind();
+}
+// 廚房頁按鈕：畫面先改好，資料在背景送出；後台直接回傳最新資料，不用再讀一次
+function kLocal(kind, val) {
+  const k = S.kitchen;
+  if (!k) return;
+  if (kind === 'status') {
+    const o = k.orders.find(x => x.no === val[0]);
+    if (o) {
+      if (val[1] === '已取消' && o.status !== '已取消') { const tb = k.tables.find(x => x.table === o.table); if (tb) tb.total -= o.total; }
+      o.status = val[1];
+    }
+  } else if (kind === 'del') {
+    k.orders = k.orders.filter(o => o.no !== val);
+  } else if (kind === 'pay') {
+    k.orders = k.orders.filter(o => o.table !== val);
+    const tb = k.tables.find(x => x.table === val);
+    if (tb) Object.assign(tb, { total: 0, people: 0, minimum: 0, hasMeal: false });
+  }
+}
+async function kOptim(kind, val, body, okMsg) {
+  S.kver = (S.kver || 0) + 1; S.kpend = (S.kpend || 0) + 1;
+  kLocal(kind, val); S.armed = null; render();
+  if (okMsg) toast(okMsg);
+  let res = null, err = null;
+  try { res = await apiPost(Object.assign({ pin: S.pin, withKitchen: 1 }, body)); } catch (e) { err = e; }
+  S.kpend--; S.kver++;
+  if (err) { toast(err.message, true); if (/密碼/.test(err.message)) { S.pin = ''; ss('pin', ''); } }
+  if (!S.kpend) {
+    try { if (res && res.kitchen) applyKitchen(res.kitchen); else await loadKitchen(); } catch (e) {}
+    if (S.view === 'kitchen' && liveTab() && !S.armed) render();
+  }
 }
 function renderKitchen() {
   if (!DEMO && !S.pin) {
@@ -2154,16 +2191,16 @@ document.addEventListener('click', async e => {
   else if (a === 'view') switchView(el.dataset.v);
   else if (a === 'demoreset') Demo.reset();
   else if (a === 'ktab') { S.ktab = el.dataset.v; render(); }
-  else if (a === 'kst') kAction(() => apiPost({ action: 'status', pin: S.pin, no: el.dataset.no, status: el.dataset.v }), el.dataset.v === '已出餐' ? '已出餐' : '');
+  else if (a === 'kst') kOptim('status', [el.dataset.no, el.dataset.v], { action: 'status', no: el.dataset.no, status: el.dataset.v }, el.dataset.v === '已出餐' ? '已出餐' : '');
   else if (a === 'arm') {
     const key = el.dataset.key;
     if (S.armed !== key) { S.armed = key; render(); setTimeout(() => { if (S.armed === key) { S.armed = null; render(); } }, 4000); return; }
     const [kind, val] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
     if (kind === 'delphoto') savePhoto(val, '', '照片已刪除');
     else if (kind === 'mdel') { mCall({ action: 'menuDelete', id: val }, '已刪除品項').then(ok => { if (ok) { S.medit = null; render(); } }); }
-    else if (kind === 'del') kAction(() => apiPost({ action: 'delete', pin: S.pin, no: val }), '已刪除');
-    else if (kind === 'cancel') kAction(() => apiPost({ action: 'status', pin: S.pin, no: val, status: '已取消' }), '已取消，庫存已加回');
-    else kAction(async () => { const r = await apiPost({ action: 'checkout', pin: S.pin, table: val }); }, '桌號 ' + val + ' 已結帳');
+    else if (kind === 'del') kOptim('del', val, { action: 'delete', no: val }, '已刪除');
+    else if (kind === 'cancel') kOptim('status', [val, '已取消'], { action: 'status', no: val, status: '已取消' }, '已取消，庫存已加回');
+    else kOptim('pay', val, { action: 'checkout', table: val }, '桌號 ' + val + ' 已結帳');
   }
   else if (a === 'print') {
     const o = S.kitchen && S.kitchen.orders.find(x => x.no === el.dataset.no);
