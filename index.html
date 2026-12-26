@@ -146,6 +146,43 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lang button{padding:4px 10px;font-size:13px;font-weight:700;color:var(--muted)}
 .lang button.on{background:var(--ink);color:#fff}
 .tabs button.on{background:var(--ink);color:#fff}
+.cwrap{max-width:900px;margin:0 auto;padding:0 12px}
+.ctop{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 4px}
+.demobar~#app .ctop{top:44px}
+.ctitle{display:flex;justify-content:space-between;align-items:center}
+.ctitle h1{margin:0;font-size:22px}
+.cbar{display:flex;gap:10px;align-items:flex-end;margin:8px 0;flex-wrap:wrap}
+.cbar label{flex:1;min-width:160px;font-size:13px;font-weight:700;color:var(--muted)}
+.csel{margin-top:4px;font-size:17px;font-weight:700;color:var(--ink)}
+.cppl{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--muted);gap:4px}
+.cnote{font-size:13px;background:#F6EBDD;border-radius:8px;padding:6px 10px;margin-bottom:6px}
+.ctabs{margin:4px 0 0}
+.ctabs button{font-size:18px;font-weight:800;padding:10px 18px;color:#C2611A;background:#FBE9DA}
+.ctabs button.on{background:#E07A2F;color:#fff}
+.chead{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0 8px}
+.chead h2{margin:0;font-size:22px}
+.chead span{color:var(--muted);font-size:13px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}
+.ctile{position:relative;aspect-ratio:1/1;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;box-shadow:0 1px 2px rgba(61,53,46,.06)}
+.ctile b{font-size:16px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ctile span{font-size:14px;color:var(--accent-d);font-weight:700}
+.ctile em{font-style:normal;font-size:12px;color:var(--red)}
+.ctile.has{border-color:var(--accent);background:#F6EBDD}
+.ctile i{position:absolute;top:6px;right:8px;font-style:normal;background:var(--ink);color:#fff;border-radius:10px;min-width:22px;padding:1px 6px;font-size:13px;font-weight:800}
+.ctile.so{opacity:.45}
+.ctile .cimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.ctile.ph{justify-content:flex-end;overflow:hidden;color:#fff;border-color:transparent}
+.ctile.ph::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,rgba(36,30,25,.88),rgba(36,30,25,.35) 55%,rgba(36,30,25,0) 80%)}
+.ctile.ph b,.ctile.ph span,.ctile.ph em,.ctile.ph i{position:relative;z-index:1}
+.ctile.ph b{text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.ctile.ph span{color:#F3E2C8}
+.ctile.ph em{color:#FFD1C4}
+.ctile.ph.has{outline:3px solid var(--accent);outline-offset:-3px}
+.ctile.ph i{position:absolute;z-index:2}
+.ctile:active{transform:scale(.97)}
+.cnav{display:flex;gap:10px;margin:14px 0}
+.cnav .btn{flex:1}
+.cnav .btn:disabled{opacity:.35}
 .mtools{display:flex;gap:8px;margin:4px 0}
 .mtools .sel{flex:1}
 .mcat{display:flex;justify-content:space-between;align-items:center;gap:6px}
@@ -610,7 +647,7 @@ const I18N_CATS = {
 const qs = new URLSearchParams(location.search);
 const DEMO = !SCRIPT_URL || SCRIPT_URL.indexOf('/*') === 0;
 const S = {
-  view: qs.has('report') ? 'report' : qs.has('admin') ? 'admin' : qs.has('kitchen') ? 'kitchen' : 'customer',
+  view: qs.has('counter') ? 'counter' : qs.has('report') ? 'report' : qs.has('admin') ? 'admin' : qs.has('kitchen') ? 'kitchen' : 'customer',
   report: null, reportErr: '',
   menu: [], map: {}, st: {}, tables: [],
   table: (qs.get('table') || '').trim(),
@@ -718,7 +755,7 @@ const Demo = (() => {
   return {
     async get(p) {
       await wait();
-      if (p.action === 'menu') return clone({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id) });
+      if (p.action === 'menu') return clone({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id), tableAreas: tables.filter(t => t.on).map(t => ({ id: t.id, area: t.area })) });
       if (p.action === 'table') return clone(summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))));
       if (p.action === 'report') {
         const day = iso => { const d = new Date(iso); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
@@ -793,7 +830,7 @@ async function apiPost(b) {
 // ===== 資料載入 =====
 async function loadMenu() {
   const d = await apiGet({ action: 'menu' });
-  S.menu = d.menu; S.map = buildMap(d.menu); S.st = d.settings; S.tables = d.tables;
+  S.menu = d.menu; S.map = buildMap(d.menu); S.st = d.settings; S.tables = d.tables; S.tablesFull = d.tableAreas || null;
 }
 async function loadTable() {
   if (!S.table) return;
@@ -1252,7 +1289,7 @@ async function loadKitchen() {
 }
 function renderKitchen() {
   if (!DEMO && !S.pin) {
-    $('#app').innerHTML = `<div class="pinbox"><h2>廚房／櫃台</h2><p style="color:var(--muted)">請輸入管理密碼</p>
+    $('#app').innerHTML = `<div class="pinbox"><h2>廚房出單</h2><p style="color:var(--muted)">請輸入管理密碼</p>
       <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" data-act="pin">進入</button></div>`;
     return;
   }
@@ -1282,8 +1319,8 @@ function renderKitchen() {
     body = settingsPanel();
   }
   $('#app').innerHTML = `<div class="kwrap">
-    <div class="k-top"><div><h1>廚房／櫃台</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
-      <div style="display:flex;gap:6px"><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+    <div class="k-top"><div><h1>廚房出單</h1><small>${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
+      <div style="display:flex;gap:6px"><a class="btn alt" href="?counter=1" data-act="gocounter" style="text-decoration:none">櫃台點餐</a><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a><a class="btn alt" href="?admin=1" data-act="goadmin" style="text-decoration:none">照片管理</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
     <div class="k-tabs"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button>
       <button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button>
@@ -1808,7 +1845,7 @@ function renderAdmin() {
   const done = S.menu.filter(m => m.photo).length;
   $('#app').innerHTML = `<div class="wrap">
     <div class="k-top"><div><h1>照片管理</h1><small>已上傳 ${done} / ${S.menu.length} 項・照片存在 Google 雲端硬碟「Skyline 餐點照片」</small></div>
-      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房頁</a></div>
+      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房出單</a></div>
     <nav class="tabs">${cats.map((ct, i) => `<button data-act="cat" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
     ${cats.map((ct, i) => `<section class="cat" id="cat-${i}"><h2>${esc(ct)}</h2>${S.menu.filter(m => m.cat === ct).map(adminRow).join('')}</section>`).join('')}
     <div class="spacer"></div></div>`;
@@ -1917,7 +1954,7 @@ function renderReport() {
     <div style="display:flex;gap:6px;align-items:center">
       ${r ? `<select class="sel msel" data-k="rmonth">${r.months.map(m => `<option value="${m}" ${m === r.ym ? 'selected' : ''}>${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月</option>`).join('')}</select>` : ''}
       <button class="btn alt" data-act="rrefresh" aria-label="重新整理">↻</button>
-      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房頁</a></div></div>`;
+      <a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房出單</a></div></div>`;
   if (S.reportErr) { $('#app').innerHTML = `<div class="kwrap">${head}<div class="center">讀取失敗：${esc(S.reportErr)}<br>請按 ↻ 再試一次</div></div>`; return; }
   if (!r) { $('#app').innerHTML = `<div class="kwrap">${head}<div class="center">資料讀取中…</div></div>`; return; }
   const card = (label, value, sub) => `<div class="rcard"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -1949,9 +1986,71 @@ function renderReport() {
   </div>`;
 }
 
+async function counterInit() {
+  LANG = 'zh';
+  await loadMenu();
+  S.cat = 0;
+  const ids = S.tables;
+  S.table = ids.includes(ss('ctable')) ? ss('ctable') : ids[0] || '';
+  restoreCart();
+  try { await loadTable(); } catch (e) {}
+}
+// ===== 櫃台點餐（?counter=1）：店員幫客人點，一個分類一頁 =====
+function counterTables() { return S.tablesFull || S.tables.map(t => ({ id: t, area: '' })); }
+function renderCounter() {
+  if (!DEMO && !S.pin) {
+    $('#app').innerHTML = `<div class="pinbox"><h2>櫃台點餐</h2><p style="color:var(--muted)">請輸入管理密碼</p>
+      <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" data-act="pin">進入</button></div>`;
+    return;
+  }
+  const cats = [...new Set(S.menu.map(m => m.cat))];
+  if (!(S.cat >= 0 && S.cat < cats.length)) S.cat = 0;
+  const cur = cats[S.cat];
+  const counts = {};
+  S.cart.forEach(l => counts[l.id] = (counts[l.id] || 0) + l.qty);
+  const c = cartPriced();
+  const tInfo = S.tableInfo || { total: 0, orders: [] };
+  const areas = [...new Set(counterTables().map(t => t.area || ''))];
+  const tableSel = `<select class="sel csel" data-k="ctable">${areas.map(a => {
+    const opts = counterTables().filter(t => (t.area || '') === a).map(t => `<option value="${esc(t.id)}" ${t.id === S.table ? 'selected' : ''}>${esc(t.id)}</option>`).join('');
+    return a ? `<optgroup label="${esc(a)}">${opts}</optgroup>` : opts;
+  }).join('')}</select>`;
+  $('#app').innerHTML = `<div class="cwrap">
+    <div class="ctop">
+      <div class="ctitle"><h1>櫃台點餐</h1><a class="btn alt" href="?kitchen=1" data-act="gokitchen" style="text-decoration:none">回廚房出單</a></div>
+      <div class="cbar">
+        <label>桌號${tableSel}</label>
+        <div class="cppl"><span>人數</span><div class="stepper"><button data-act="ppl" data-d="-1">−</button><b>${S.people || '—'}</b><button data-act="ppl" data-d="1">＋</button></div></div>
+      </div>
+      ${tInfo.orders.length ? `<div class="cnote">這桌已點 ${tInfo.orders.length} 張單・${money(tInfo.total)}，這次點的會加在同一桌</div>` : ''}
+      <nav class="tabs ctabs">${cats.map((ct, i) => `<button class="${i === S.cat ? 'on' : ''}" data-act="cpage" data-i="${i}">${esc(ct)}</button>`).join('')}</nav>
+    </div>
+    <div class="cpage">
+      <div class="chead"><h2>${esc(cur)}</h2><span>第 ${S.cat + 1} / ${cats.length} 頁</span></div>
+      <div class="cgrid">${S.menu.filter(m => m.cat === cur).map(m => cTile(m, counts[m.id])).join('')}</div>
+    </div>
+    <div class="spacer"></div>
+  </div>
+  ${c.count ? `<div class="cartbar"><button data-act="cart"><span>${esc(S.table)}・${c.count} 項</span><span>${money(c.total)}　送單 ›</span></button></div>` : ''}`;
+  const nav = $('.ctabs'), on = nav && nav.querySelector('.on');
+  if (on) nav.scrollLeft = on.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2;
+}
+function cTile(it, count) {
+  const so = isSoldOut(it);
+  const price = isDrinkItem(it) ? [it.hot != null ? '熱 ' + money(it.hot) : '', it.cold != null ? '冰 ' + money(it.cold) : ''].filter(Boolean).map(esc).join('<br>') : esc(money(it.price));
+  return `<button class="ctile ${it.photo ? 'ph' : ''} ${so ? 'so' : ''} ${count ? 'has' : ''}" ${so ? 'disabled' : `data-act="add" data-id="${esc(it.id)}"`}>
+    ${photoTag(it.photo, 'cimg')}${count ? `<i>${count}</i>` : ''}<b>${esc(it.name)}</b><span>${so ? '售完' : price}</span>${!so && it.stock != null && it.stock <= 5 ? `<em>剩 ${it.stock}</em>` : ''}</button>`;
+}
+async function counterSetTable(t) {
+  S.table = t; ss('ctable', t); restoreCart(); S.tableInfo = null;
+  render();
+  try { await loadTable(); } catch (e) {}
+  render();
+}
+
 // ===== 共用 =====
 function render() {
-  if (S.view === 'report') renderReport(); else if (S.view === 'admin') renderAdmin(); else if (S.view === 'kitchen') renderKitchen(); else renderCustomer();
+  if (S.view === 'counter') renderCounter(); else if (S.view === 'report') renderReport(); else if (S.view === 'admin') renderAdmin(); else if (S.view === 'kitchen') renderKitchen(); else renderCustomer();
   renderDemoBar();
 }
 function renderDemoBar() {
@@ -1960,8 +2059,9 @@ function renderDemoBar() {
   $('#demobar').innerHTML = `<div class="demobar"><b>示範</b>
     ${S.view === 'customer' ? `<select data-k="demotable">${(S.tables.length ? S.tables : [S.table]).map(t => `<option value="${esc(t)}" ${t === S.table ? 'selected' : ''}>${esc(tLabel(t))}</option>`).join('')}</select>` : ''}
     <button class="${S.view === 'customer' ? 'on' : ''}" data-act="view" data-v="customer">顧客</button>
-    <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">廚房／櫃台</button>
+    <button class="${S.view === 'kitchen' ? 'on' : ''}" data-act="view" data-v="kitchen">廚房出單</button>
     <button class="${S.view === 'admin' ? 'on' : ''}" data-act="view" data-v="admin">照片</button>
+    <button class="${S.view === 'counter' ? 'on' : ''}" data-act="view" data-v="counter">櫃台點餐</button>
     <button class="${S.view === 'report' ? 'on' : ''}" data-act="view" data-v="report">報表</button>
     <button class="rst" data-act="demoreset">清除</button></div>`;
   document.documentElement.style.setProperty('--dbh', $('#demobar').offsetHeight + 'px');
@@ -1981,6 +2081,7 @@ async function switchView(v) {
     if (v === 'kitchen') { if (DEMO || S.pin) await loadKitchen(); }
     else if (v === 'admin') { await loadMenu(); }
     else if (v === 'report') { if (!S.menu.length) await loadMenu(); if (DEMO || S.pin) await loadReport(); }
+    else if (v === 'counter') { await counterInit(); }
     else { await loadMenu(); restoreCart(); await loadTable(); }
   } catch (e) { toast(e.message, true); }
   render(); startPolling(); window.scrollTo(0, 0);
@@ -2056,9 +2157,10 @@ document.addEventListener('click', async e => {
   else if (a === 'mqsave') saveMarquee();
   else if (a === 'urlbox') { S.urlId = S.urlId === el.dataset.id ? null : el.dataset.id; render(); const u = $('#urlin'); if (u) u.focus(); }
   else if (a === 'urlsave') { const v = ($('#urlin').value || '').trim(); if (v.indexOf('https://') !== 0) return toast('請貼上 https:// 開頭的圖片網址', true); savePhoto(el.dataset.id, v, '照片已更新'); }
-  else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : 'kitchen'); }
+  else if ((a === 'goadmin' || a === 'gokitchen' || a === 'goreport' || a === 'gocounter') && DEMO) { e.preventDefault(); switchView(a === 'goadmin' ? 'admin' : a === 'goreport' ? 'report' : a === 'gocounter' ? 'counter' : 'kitchen'); }
+  else if (a === 'cpage') { const i = Number(el.dataset.i); if (i >= 0) { S.cat = i; render(); window.scrollTo(0, 0); } }
   else if (a === 'rrefresh') loadReport(S.report ? S.report.ym : '');
-  else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); if (S.view === 'admin') await loadMenu(); if (S.view === 'report') { await loadReport(); return; } render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
+  else if (a === 'pin') { S.pin = $('#pin').value.trim(); if (!S.pin) return; try { await loadKitchen(); ss('pin', S.pin); if (S.view === 'admin') await loadMenu(); if (S.view === 'report') { await loadReport(); return; } if (S.view === 'counter') { await counterInit(); } render(); } catch (err) { S.pin = ''; toast(err.message, true); } }
   else if (a === 'logout') { S.pin = ''; ss('pin', ''); S.kitchen = null; render(); }
 });
 document.addEventListener('input', e => {
@@ -2071,6 +2173,7 @@ document.addEventListener('change', async e => {
   const k = e.target.dataset.k;
   if (k === 'sdid') setOpt('sdid', e.target.value);
   if (k === 'rmonth') loadReport(e.target.value);
+  if (k === 'ctable') counterSetTable(e.target.value);
   const mf = e.target.dataset.mf;
   if (mf === 'catsel' && S.medit) { if (e.target.value === '__new') { S.medit.newCat = true; S.medit.cat = ''; } else { S.medit.newCat = false; S.medit.cat = e.target.value; } render(); }
   if (mf === 'opt' && S.medit) { S.medit.opt = e.target.value; render(); }
@@ -2085,7 +2188,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
 (async function init() {
   renderDemoBar();
   try {
-    if (S.view === 'report') {
+    if (S.view === 'counter') {
+      S.pin = ss('pin') || '';
+      await counterInit();
+    } else if (S.view === 'report') {
       S.pin = ss('pin') || '';
       await loadMenu();
       if (DEMO || S.pin) await loadReport();
