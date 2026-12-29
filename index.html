@@ -123,6 +123,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .kcard .acts button.armed{background:var(--red);color:#fff}
 .kl{font-size:15px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .kl b{font-size:16px;margin-right:4px}
+.kl{display:flex;align-items:flex-start;gap:8px}
+.kidx{flex:none;min-width:22px;height:22px;border-radius:11px;background:#F6EBDD;color:#8C6A40;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.kln{flex:1;min-width:0}
+.klp{flex:none;font-size:13px;color:var(--muted);margin-top:2px}
+.kdel{flex:none;font-size:12px;font-weight:700;color:var(--red);border:1px solid #E8B9B1;background:#fff;border-radius:8px;padding:3px 8px}
+.kdel.armed{background:var(--red);color:#fff;border-color:var(--red)}
 .kl small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
 .tcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .tcard.idle{opacity:.55}
@@ -852,6 +858,19 @@ const Demo = (() => {
         o.deleted = true; save(); return { no: b.no };
       }
       if (b.action === 'refreshCache') return { cleared: 4 };
+      if (b.action === 'delLine') {
+        const o = orders.find(x => x.no === b.no);
+        if (!o) throw new Error('找不到訂單 ' + b.no);
+        if (o.paid) throw new Error('已結帳的單不能刪品項');
+        if (o.status === '已取消') throw new Error('這張單已取消');
+        const ls = items.filter(i => i.no === b.no), l = ls[Number(b.idx)];
+        if (!l || l.id !== b.id) throw new Error('品項已變動，請重新整理');
+        if (ls.length < 2) throw new Error('只剩這一項，請直接取消整張單');
+        if (map[l.id] && map[l.id].stock != null) map[l.id].stock += l.qty;
+        if (l.drinkId && map[l.drinkId] && map[l.drinkId].stock != null) map[l.drinkId].stock += l.qty;
+        items.splice(items.indexOf(l), 1); o.total -= l.subtotal;
+        save(); return { no: b.no, total: o.total };
+      }
       if (b.action === 'setOpen') { st.open = !!b.open; save(); return { open: st.open }; }
       if (b.action === 'purge') {
         const o = orders.find(x => x.no === b.no); // 示範版沒有密碼，輸入什麼都可以
@@ -1419,6 +1438,12 @@ function kLocal(kind, val) {
       if (val[1] === '已取消' && o.status !== '已取消') { const tb = k.tables.find(x => x.table === o.table); if (tb) tb.total -= o.total; }
       o.status = val[1];
     }
+  } else if (kind === 'dline') {
+    const o = k.orders.find(x => x.no === val[0]), l = o && o.lines[val[1]];
+    if (l) {
+      o.lines.splice(val[1], 1); o.total -= l.subtotal;
+      const tb = k.tables.find(x => x.table === o.table); if (tb) tb.total -= l.subtotal;
+    }
   } else if (kind === 'del') {
     k.orders = k.orders.filter(o => o.no !== val);
   } else if (kind === 'pay') {
@@ -1486,6 +1511,13 @@ function armBtn(key, label, armedLabel, cls) {
   return `<button class="${cls || ''} ${on ? 'armed' : ''}" data-act="arm" data-key="${esc(key)}">${on ? armedLabel : label}</button>`;
 }
 const LANG_TAG = { vi: '越文', en: '英文' };
+// 訂單裡的每一項：前面有項次，未結帳的單可以只刪掉點錯的那一項（按兩下確認）
+function kLine(o, l, i) {
+  const can = o.status !== '已取消' && !o.paid && o.lines.length > 1;
+  const key = 'dline:' + o.no + ':' + i;
+  return `<div class="kl"><span class="kidx">${i + 1}</span><div class="kln"><b>${l.qty}×</b>${esc(l.name)}${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</div>
+    <span class="klp">${money(l.subtotal)}</span>${can ? `<button class="kdel ${S.armed === key ? 'armed' : ''}" data-act="arm" data-key="${esc(key)}" aria-label="刪除第 ${i + 1} 項">${S.armed === key ? '確定刪除？' : '刪除'}</button>` : ''}</div>`;
+}
 function kcard(o) {
   const printed = isPrinted(o);
   const pr = `<button class="pr" data-act="print" data-no="${esc(o.no)}">${printed ? '補印' : '列印'}</button>`;
@@ -1498,7 +1530,7 @@ function kcard(o) {
     + (o.status === '已取消' ? '' : `<span class="ptag ${printed ? 'ok' : 'no'}">${printed ? '已印' : '未印'}</span>`);
   return `<div class="kcard s-${esc(o.status)}">
     <div class="ord-h"><span><b>${esc(tLabel(o.table))}</b>・${o.people} 人・#${esc(o.no.slice(-3))}${tags}</span><span>${hhmm(o.time)}・${ago(o.time)}</span></div>
-    ${o.lines.map(l => `<div class="kl"><b>${l.qty}×</b>${esc(l.name)}${l.spec ? `<small>${esc(l.spec)}</small>` : ''}</div>`).join('')}
+    ${o.lines.map((l, i) => kLine(o, l, i)).join('')}
     <div class="ord-h" style="margin-top:6px"><span class="badge b-${esc(o.status)}">${esc(o.status)}</span><span>${money(o.total)}</span></div>
     ${o.status === '已取消' ? '' : kMinLine(o.table)}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
@@ -2405,6 +2437,11 @@ document.addEventListener('click', async e => {
     if (kind === 'delphoto') savePhoto(val, '', '照片已刪除');
     else if (kind === 'mdel') { mCall({ action: 'menuDelete', id: val }, '已刪除品項').then(ok => { if (ok) { S.medit = null; render(); } }); }
     else if (kind === 'del') kOptim('del', val, { action: 'delete', no: val }, '已刪除');
+    else if (kind === 'dline') {
+      const cut = val.lastIndexOf(':'), no = val.slice(0, cut), idx = Number(val.slice(cut + 1));
+      const o = S.kitchen && S.kitchen.orders.find(x => x.no === no), l = o && o.lines[idx];
+      if (l) kOptim('dline', [no, idx], { action: 'delLine', no, idx, id: l.id }, '已刪除第 ' + (idx + 1) + ' 項：' + l.name);
+    }
     else if (kind === 'cancel') kOptim('status', [val, '已取消'], { action: 'status', no: val, status: '已取消' }, '已取消，庫存已加回');
     else kOptim('pay', val, { action: 'checkout', table: val }, '桌號 ' + val + ' 已結帳');
   }
