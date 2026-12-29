@@ -48,6 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .price{font-size:14px;color:var(--accent-d);margin-top:3px;font-weight:600}
 .tag{display:inline-block;font-size:11px;background:var(--chip);color:var(--muted);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:500}
 .tag.warn{background:#F4E1DC;color:var(--red)}
+.minus{width:36px;height:36px;border-radius:50%;background:#fff;border:1.5px solid #E8B9B1;color:var(--red);font-size:22px;font-weight:800;line-height:1;flex:none;padding:0 0 3px}
 .plus{position:relative;width:36px;height:36px;border-radius:50%;background:var(--accent);font-size:20px;font-weight:700;flex:none}
 .plus i{position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;font-style:normal;font-size:11px;min-width:18px;height:18px;border-radius:9px;line-height:18px}
 .sold{font-size:13px;color:var(--red);font-weight:700}
@@ -79,6 +80,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .cline{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}
 .cline .info .desc{font-size:12px}
 .cline .amt{font-weight:700;min-width:58px;text-align:right}
+.cline{flex-wrap:wrap}
+.cline .info{flex:1;min-width:0}
+.cctl{flex-basis:100%;display:flex;justify-content:space-between;align-items:center;padding-left:32px}
+.cidx{flex:none;min-width:22px;height:22px;border-radius:11px;background:#F6EBDD;color:#8C6A40;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.crm{flex:none;font-size:13px;font-weight:700;color:var(--red);border:1px solid #E8B9B1;background:#fff;border-radius:8px;padding:5px 9px}
 .del{color:var(--muted);font-size:13px;padding:4px}
 .sum{display:flex;justify-content:space-between;padding:6px 0;font-size:14px}
 .sum.big{font-size:18px;font-weight:800}
@@ -117,6 +123,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .kcard.s-已出餐{border-left-color:var(--green);opacity:.75}
 .kcard .acts{display:flex;gap:6px;margin-top:8px}
 .kmin{margin-top:6px;font-size:13px;line-height:1.45;color:var(--red);background:#FBEDEA;border-radius:8px;padding:6px 9px}
+.kcard .acts button.pay{background:#3E7C52;flex:2}
+.tstrip{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.tchip{display:flex;flex-direction:column;gap:3px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;min-width:130px}
+.tchip b{font-size:15px}
+.tchip span{font-size:13px;color:var(--muted)}
+.tchip small{font-size:12px;color:#8C6A40}
+.tchip small.warn{color:var(--red);font-weight:700}
+.tchip button{margin-top:2px;padding:6px 8px;border-radius:8px;font-weight:700}
 .kmin.ok{color:#3E7C52;background:#E9F3EC}
 .kcard .acts button{flex:1;border-radius:9px;padding:9px;font-weight:700;background:var(--ink);color:#fff}
 .kcard .acts button.ghost{flex:none;background:#fff;color:var(--red);border:1.5px solid #E5C7BF}
@@ -615,6 +629,8 @@ function buildReport(ym, d, menuMap) {
   const cks = d.checkouts.filter(inM);
   const revenue = cks.reduce(function (s, c) { return s + c.due; }, 0);
   const guests = cks.reduce(function (s, c) { return s + c.people; }, 0);
+  // 先收款制：一桌可能收好幾次款，只有第一次（有記人數）算一桌
+  const visits = cks.filter(function (c) { return c.people > 0; }).length;
   const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
   const nDays = new Date(y, m, 0).getDate();
   const daily = [];
@@ -622,7 +638,7 @@ function buildReport(ym, d, menuMap) {
     const day = ym + '-' + ('0' + i).slice(-2);
     daily.push({ day: day, dow: new Date(y, m - 1, i).getDay(), revenue: 0, tables: 0 });
   }
-  cks.forEach(function (c) { const x = daily[Number(String(c.day).slice(8, 10)) - 1]; if (x) { x.revenue += c.due; x.tables++; } });
+  cks.forEach(function (c) { const x = daily[Number(String(c.day).slice(8, 10)) - 1]; if (x) { x.revenue += c.due; if (c.people > 0) x.tables++; } });
   const items = {}, cats = {};
   d.items.forEach(function (l) {
     if (!liveNo[l.no]) return;
@@ -637,13 +653,13 @@ function buildReport(ym, d, menuMap) {
     .sort(function (a, b) { return b.amount - a.amount; });
   if (topUp > 0) catList.push({ name: '低消補差', amount: topUp });
   const langs = { zh: 0, vi: 0, en: 0 };
-  cks.forEach(function (c) { langs[langs[c.lang] != null ? c.lang : 'zh']++; });
+  cks.forEach(function (c) { if (c.people > 0) langs[langs[c.lang] != null ? c.lang : 'zh']++; });
   const open = d.open || [];
   return {
     ym: ym, months: Object.keys(months).sort().reverse(),
-    revenue: revenue, tables: cks.length, guests: guests,
+    revenue: revenue, tables: visits, guests: guests,
     orders: live.length, cancelled: orders.length - live.length,
-    avgTable: cks.length ? Math.round(revenue / cks.length) : 0,
+    avgTable: visits ? Math.round(revenue / visits) : 0,
     avgPerson: guests ? Math.round(revenue / guests) : 0,
     daily: daily,
     top: Object.keys(items).map(function (k) { return items[k]; })
@@ -773,7 +789,7 @@ const Demo = (() => {
     if (!tables.some(t => t.on && t.id === b.table)) throw new Error('桌號不正確，請重新掃描桌上的 QR code');
     const people = Number(b.people);
     if (!(people >= 1 && people <= 50 && Math.floor(people) === people)) throw new Error('請填寫用餐人數');
-    const tableHasMeal = orders.some(o => o.table === b.table && !o.paid && o.status !== '已取消' && o.hasMeal);
+    const tableHasMeal = orders.some(o => o.table === b.table && !o.closed && o.status !== '已取消' && o.hasMeal);
     const r = computeOrder(b.items, map, st, tableHasMeal);
     checkStock(r.need, map);
     Object.keys(r.need).forEach(id => { if (map[id].stock != null) map[id].stock -= r.need[id]; });
@@ -791,7 +807,9 @@ const Demo = (() => {
     const o = orders.find(x => x.no === no);
     if (!o) throw new Error('找不到訂單');
     if (o.status === '已取消') throw new Error('這張單已取消');
-    if (o.paid) throw new Error('這張單已結帳');
+    if (o.closed) throw new Error('這桌已清桌');
+    if (status === '已取消' && o.paid) throw new Error('已付款的單不能取消，要退款請到「紀錄」刪除');
+    if (status !== '已取消' && !o.paid) throw new Error('請先收款');
     if (status === '已取消') items.filter(i => i.no === no).forEach(l => {
       if (map[l.id] && map[l.id].stock != null) map[l.id].stock += l.qty;
       if (l.drinkId && map[l.drinkId] && map[l.drinkId].stock != null) map[l.drinkId].stock += l.qty;
@@ -799,13 +817,40 @@ const Demo = (() => {
     o.status = status; save();
     return { no, status };
   }
+  // 先收款再製作：每張單分開收款，一桌第一次收款就補足低消
+  function payOrder(no, received) {
+    const o = orders.find(x => x.no === no);
+    if (!o) throw new Error('找不到訂單 ' + no);
+    if (o.status === '已取消') throw new Error('這張單已取消');
+    if (o.paid) throw new Error('這張單已付款');
+    const session = orders.filter(x => x.table === o.table && !x.closed && x.status !== '已取消');
+    const paidList = session.filter(x => x.paid);
+    const paidSoFar = paidList.reduce((s, x) => s + (x.due != null ? x.due : x.total), 0);
+    const people = session.reduce((m, x) => Math.max(m, x.people), 0), minimum = people * st.minPerPerson;
+    const due = o.total + Math.max(0, minimum - paidSoFar - o.total);
+    const r = Math.round(Number(received) || 0);
+    if (r && r < due) throw new Error('收款不足，還差 $' + (due - r));
+    o.paid = true; o.due = due;
+    checkouts.push({ time: new Date().toISOString(), table: o.table, people: paidList.length ? 0 : people, total: o.total, minimum, due, lang: o.lang || 'zh', nos: [no], received: r || '' });
+    save();
+    return { no, due, topUp: due - o.total, change: r ? r - due : null };
+  }
+  // 清桌：這桌的單都付款、出餐了，客人離開後按清桌
+  function closeTable(table) {
+    const list = orders.filter(o => o.table === table && !o.closed);
+    if (list.some(o => o.status !== '已取消' && !o.paid)) throw new Error('還有未付款的單，請先收款或取消');
+    if (list.some(o => o.status === '新訂單' || o.status === '製作中')) throw new Error('還有餐點沒出餐');
+    list.forEach(o => { o.closed = true; });
+    save();
+    return { table, count: list.length };
+  }
   function checkout(table, received) {
     let total = 0, count = 0;
     { const pre = orders.filter(o => o.table === table && !o.paid && o.status !== '已取消');
       const tt = pre.reduce((s, o) => s + o.total, 0), mm = pre.reduce((m, o) => Math.max(m, o.people), 0) * st.minPerPerson;
       const r = Math.round(Number(received) || 0); if (r && r < Math.max(tt, mm)) throw new Error('收款不足，還差 $' + (Math.max(tt, mm) - r)); }
     const list = orders.filter(o => o.table === table && !o.paid);
-    list.forEach(o => { o.paid = true; count++; if (o.status !== '已取消') total += o.total; });
+    list.forEach(o => { o.paid = true; o.closed = true; count++; if (o.status !== '已取消') total += o.total; });
     const live = list.filter(o => o.status !== '已取消');
     if (live.length) {
       const people = live.reduce((m, o) => Math.max(m, o.people), 0), minimum = people * st.minPerPerson;
@@ -820,8 +865,8 @@ const Demo = (() => {
     async get(p) {
       await wait();
       const menuPay = () => ({ menu, settings: st, tables: tables.filter(t => t.on).map(t => t.id), tableAreas: tables.filter(t => t.on).map(t => ({ id: t.id, area: t.area })) });
-      if (p.action === 'menu') return clone(Object.assign(menuPay(), p.table ? { tableInfo: summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))) } : {}));
-      if (p.action === 'table') return clone(summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.paid))));
+      if (p.action === 'menu') return clone(Object.assign(menuPay(), p.table ? { tableInfo: summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.closed))) } : {}));
+      if (p.action === 'table') return clone(summarize(p.table, withLines(orders.filter(o => o.table === p.table && !o.closed))));
       if (p.action === 'report') {
         const day = iso => { const d = new Date(iso); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
         const ym = /^\d{4}-\d{2}$/.test(p.ym || '') ? p.ym : day(new Date().toISOString()).slice(0, 7);
@@ -840,7 +885,7 @@ const Demo = (() => {
         return clone({ day: want, orders: withLines(orders.filter(o => day(o.time) === want)) });
       }
       if (p.action === 'orders') {
-        const open = withLines(orders.filter(o => !o.paid));
+        const open = withLines(orders.filter(o => !o.closed));
         return clone(Object.assign({ orders: open.filter(o => !o.deleted), settings: st, tables: tables.map(t => Object.assign(summarize(t.id, open.filter(o => o.table === t.id)), { orders: undefined, area: t.area })) }, p.withMenu ? { menuPayload: menuPay() } : {}));
       }
       throw new Error('未知的動作');
@@ -850,6 +895,8 @@ const Demo = (() => {
       if (b.action === 'order') return clone(placeOrder(b));
       if (b.action === 'status') return setStatus(b.no, b.status);
       if (b.action === 'checkout') return checkout(b.table, b.received);
+      if (b.action === 'payOrder') return payOrder(b.no, b.received);
+      if (b.action === 'closeTable') return closeTable(b.table);
       if (b.action === 'printed') { orders.forEach(o => { if ((b.nos || []).includes(o.no)) o.printed = true; }); save(); return { count: 1 }; }
       if (b.action === 'delete') {
         const o = orders.find(x => x.no === b.no);
@@ -861,7 +908,7 @@ const Demo = (() => {
       if (b.action === 'delLine') {
         const o = orders.find(x => x.no === b.no);
         if (!o) throw new Error('找不到訂單 ' + b.no);
-        if (o.paid) throw new Error('已結帳的單不能刪品項');
+        if (o.paid) throw new Error('已付款的單不能刪品項');
         if (o.status === '已取消') throw new Error('這張單已取消');
         const ls = items.filter(i => i.no === b.no), l = ls[Number(b.idx)];
         if (!l || l.id !== b.id) throw new Error('品項已變動，請重新整理');
@@ -1009,6 +1056,9 @@ const UI = {
   soldOut: ['售完', 'Hết', 'Sold out'],
   cartBar: ['購物車・{0} 項', 'Giỏ hàng · {0} món', 'Cart · {0} items'],
   cart: ['購物車', 'Giỏ hàng', 'Cart'],
+  removeItem: ['取消', 'Hủy', 'Remove'],
+  removeOne: ['減一份', 'Bớt một phần', 'Remove one'],
+  removedItem: ['已取消：{0}', 'Đã hủy: {0}', 'Removed: {0}'],
   total: ['這次合計', 'Tổng lần này', 'This order'],
   prevOrdered: ['本桌之前已點', 'Bàn đã gọi trước đó', 'Ordered earlier'],
   needPeople: ['請先選擇用餐人數', 'Vui lòng chọn số người', 'Please select the number of guests'],
@@ -1043,7 +1093,9 @@ const UI = {
   sent: ['訂單已送出', 'Đã gửi đơn', 'Order placed'],
   orderNo: ['單號', 'Số đơn', 'Order no.'],
   willServe: ['餐點製作完成後會送到桌號 {0}', 'Món sẽ được mang đến bàn {0} khi làm xong', 'Your order will be served to table {0}'],
-  addMoreNote: ['要加點可以直接回菜單繼續點；結帳請至 1F 櫃檯。', 'Muốn gọi thêm, hãy quay lại thực đơn; thanh toán tại quầy tầng 1.', 'To order more, go back to the menu; please pay at the 1F counter.'],
+  addMoreNote: ['請到 1F 櫃檯付款，付款後開始製作；要加點可以直接回菜單繼續點。', 'Vui lòng thanh toán tại quầy tầng 1, món sẽ được làm sau khi thanh toán; muốn gọi thêm hãy quay lại thực đơn.', 'Please pay at the 1F counter — we start preparing after payment. To order more, go back to the menu.'],
+  payThis: ['這張單請付', 'Đơn này cần trả', 'Please pay for this order'],
+  payThisNote: ['含低消補差 {0}', 'gồm bù mức tối thiểu {0}', 'incl. minimum top-up {0}'],
   backMenu: ['回菜單', 'Về thực đơn', 'Back to menu'],
   tableOrders: ['桌號 {0} 的訂單', 'Đơn của bàn {0}', 'Orders for table {0}'],
   unpaid: ['尚未結帳的訂單', 'Đơn chưa thanh toán', 'Unpaid orders'],
@@ -1199,7 +1251,7 @@ function itemRow(it, count) {
   const desc = itemDesc(it);
   return `<div class="item ${so ? 'so' : ''}" ${so ? '' : `data-act="add" data-id="${esc(it.id)}"`}>
     ${photoTag(it.photo, 'thumb')}<div class="info"><div class="name">${esc(itemName(it))}</div>${desc ? `<div class="desc">${esc(desc)}</div>` : ''}<div class="price">${esc(price)}${tags.join('')}</div></div>
-    ${so ? `<span class="sold">${esc(tr('soldOut'))}</span>` : `<span class="plus">${count ? `<i>${count}</i>` : ''}＋</span>`}
+    ${so ? `<span class="sold">${esc(tr('soldOut'))}</span>` : `${count ? `<button class="minus" data-act="sub" data-id="${esc(it.id)}" aria-label="${esc(tr('removeOne'))}">−</button>` : ''}<span class="plus">${count ? `<i>${count}</i>` : ''}＋</span>`}
   </div>`;
 }
 
@@ -1314,9 +1366,11 @@ function sheetCart() {
   const rows = c.rows.map((r, i) => {
     const spec = r.err ? (LANG === 'zh' ? r.spec : tr('completeOpts')) : trSpec(r.spec);
     return `<div class="cline">
+      <span class="cidx">${i + 1}</span>
       <div class="info"><div class="name">${esc(lineName(r))}</div>${spec ? `<div class="desc" ${r.err ? 'style="color:var(--red)"' : ''}>${esc(spec)}</div>` : ''}</div>
-      <div class="stepper"><button data-act="cqty" data-i="${i}" data-d="-1">−</button><b>${r.qty}</b><button data-act="cqty" data-i="${i}" data-d="1">＋</button></div>
       <div class="amt">${r.err ? '—' : money(r.subtotal)}</div>
+      <div class="cctl"><div class="stepper"><button data-act="cqty" data-i="${i}" data-d="-1">−</button><b>${r.qty}</b><button data-act="cqty" data-i="${i}" data-d="1">＋</button></div>
+        <button class="crm" data-act="crm" data-i="${i}">✕ ${esc(tr('removeItem'))}</button></div>
     </div>`;
   }).join('');
   return head(esc(tr('cart')), esc(tr('tableNo')) + ' ' + esc(S.table))
@@ -1369,12 +1423,13 @@ function doneSummary() {
   const tb = S.tableInfo;
   if (!tb || !tb.orders || !tb.orders.length) return '';
   const minimum = tb.minimum || tb.people * S.st.minPerPerson;
-  const due = Math.max(tb.total, minimum);
+  const me = S.lastOrder && tb.orders.find(o => o.no === S.lastOrder.orderNo);
+  const due = me ? orderDue(me, tb.orders, minimum) : Math.max(tb.total, minimum);
   return `<div class="dsum">
       <div class="sum"><span>${esc(tr('tableSum'))}</span><span>${money(tb.total)}</span></div>
       <div class="sum muted"><span>${esc(tr('minimumOf', tb.people, money(S.st.minPerPerson)))}</span><span>${money(minimum)}</span></div>
-      <div class="sum big"><span>${esc(tr('dueNow'))}</span><span>${money(due)}</span></div>
-      ${due > tb.total ? `<div class="hint">${esc(tr('belowMin', money(due)))}</div>` : ''}
+      <div class="sum big"><span>${esc(tr('payThis'))}</span><span>${money(due)}</span></div>
+      ${me && due > me.total ? `<div class="hint">${esc(tr('payThisNote', money(due - me.total)))}</div>` : ''}
     </div>`;
 }
 function sheetTable() {
@@ -1446,7 +1501,10 @@ function kLocal(kind, val) {
     }
   } else if (kind === 'del') {
     k.orders = k.orders.filter(o => o.no !== val);
-  } else if (kind === 'pay') {
+  } else if (kind === 'payo') {
+    const o = k.orders.find(x => x.no === val[0]);
+    if (o) { o.paid = true; o.due = val[1]; }
+  } else if (kind === 'clr') {
     k.orders = k.orders.filter(o => o.table !== val);
     const tb = k.tables.find(x => x.table === val);
     if (tb) Object.assign(tb, { total: 0, people: 0, minimum: 0, hasMeal: false });
@@ -1473,15 +1531,18 @@ function renderKitchen() {
   }
   const k = S.kitchen;
   if (!k) { $('#app').innerHTML = '<div class="center">載入中…</div>'; return; }
-  const active = k.orders.filter(o => o.status === '新訂單' || o.status === '製作中').sort((a, b) => a.time < b.time ? -1 : 1);
+  const unpaidL = k.orders.filter(o => !o.paid && o.status !== '已取消').sort((a, b) => a.time < b.time ? -1 : 1);
+  const active = k.orders.filter(o => o.paid && (o.status === '新訂單' || o.status === '製作中')).sort((a, b) => a.time < b.time ? -1 : 1);
   const done = k.orders.filter(o => o.status === '已出餐').sort((a, b) => a.time < b.time ? 1 : -1);
   const cancelled = k.orders.filter(o => o.status === '已取消').sort((a, b) => a.time < b.time ? 1 : -1);
-  const busyTables = k.tables.filter(t => t.total > 0 || t.people > 0).length;
+  const busyTables = k.tables.filter(t => k.orders.some(o => o.table === t.table)).length;
   let body;
   if (S.ktab === 'orders') {
     body = pendingBar()
-      + (active.length ? `<div class="grid">${active.map(kcard).join('')}</div>` : '<div class="center">目前沒有待處理的訂單</div>')
-      + (done.length ? `<div class="sec-t">已出餐（未結帳）</div><div class="grid">${done.map(kcard).join('')}</div>` : '')
+      + (unpaidL.length ? `<div class="sec-t">待收款（${unpaidL.length}）<small>　收款後才會出單、才能開始製作</small></div><div class="grid">${unpaidL.map(kcard).join('')}</div>` : '')
+      + `<div class="sec-t">待製作／製作中（${active.length}）</div>`
+      + (active.length ? `<div class="grid">${active.map(kcard).join('')}</div>` : '<div class="center">目前沒有要製作的訂單</div>')
+      + (done.length ? `<div class="sec-t">已出餐</div><div class="grid">${done.map(kcard).join('')}</div>` : '')
       + (cancelled.length ? `<div class="sec-t">已取消</div><div class="grid">${cancelled.map(kcard).join('')}</div>` : '');
   } else if (S.ktab === 'tables') {
     // 依「桌號」表的區域分組（樓上、樓下、戶外…），順序照表格
@@ -1502,7 +1563,7 @@ function renderKitchen() {
   }
   $('#app').innerHTML = `<div class="kwrap">
     <div class="k-top"><div><h1>櫃台後台管理</h1><small>${S.kitchen.settings && S.kitchen.settings.open === false ? '<b class="kpaused">暫停點餐中</b>・' : ''}${DEMO ? '示範模式・' : ''}每 ${DEMO ? 2 : 8} 秒自動更新・新訂單會響鈴・${printStatus()}</small></div>
-      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">待處理訂單（${active.length}）</button><button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況／結帳（${busyTables}）</button><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
+      <div class="k-acts"><div class="k-tabs k-tabs2"><button class="${S.ktab === 'orders' ? 'on' : ''}" data-act="ktab" data-v="orders">訂單（${unpaidL.length + active.length}）</button><button class="${S.ktab === 'tables' ? 'on' : ''}" data-act="ktab" data-v="tables">桌況（${busyTables}）</button><button class="${S.ktab === 'order' ? 'on' : ''}" data-act="ktab" data-v="order">點餐</button><button class="${S.ktab === 'menu' ? 'on' : ''}" data-act="ktab" data-v="menu">菜單</button><button class="${S.ktab === 'hist' ? 'on' : ''}" data-act="ktab" data-v="hist">紀錄</button><button class="${S.ktab === 'set' ? 'on' : ''}" data-act="ktab" data-v="set">設定</button></div><a class="btn alt" href="?report=1" data-act="goreport" style="text-decoration:none">月報表</a>${DEMO ? '' : '<button class="btn alt" data-act="logout">登出</button>'}</div></div>
     ${soundBar()}
     ${body}</div>`;
 }
@@ -1522,19 +1583,28 @@ function kcard(o) {
   const printed = isPrinted(o);
   const pr = `<button class="pr" data-act="print" data-no="${esc(o.no)}">${printed ? '補印' : '列印'}</button>`;
   let acts = '';
-  if (o.status === '新訂單') acts = `<button data-act="kst" data-no="${esc(o.no)}" data-v="製作中">開始製作</button>${pr}${armBtn('cancel:' + o.no, '取消', '確定取消？', 'ghost')}`;
-  else if (o.status === '製作中') acts = `<button data-act="kst" data-no="${esc(o.no)}" data-v="已出餐">已出餐</button>${pr}${armBtn('cancel:' + o.no, '取消', '確定取消？', 'ghost')}`;
+  const unpaid = !o.paid && o.status !== '已取消';
+  if (unpaid) acts = `<button class="pay" data-act="payopen" data-t="${esc(o.no)}">收款 ${money(kOrderDue(o))}</button>${armBtn('cancel:' + o.no, '取消', '確定取消？', 'ghost')}`;
+  else if (o.status === '新訂單') acts = `<button data-act="kst" data-no="${esc(o.no)}" data-v="製作中">開始製作</button>${pr}`;
+  else if (o.status === '製作中') acts = `<button data-act="kst" data-no="${esc(o.no)}" data-v="已出餐">已出餐</button>${pr}`;
   else if (o.status === '已出餐') acts = `${pr}${armBtn('del:' + o.no, '刪除', '確定刪除？', 'ghost')}`;
   else acts = armBtn('del:' + o.no, '刪除', '確定刪除？', 'ghost');
   const tags = (LANG_TAG[o.lang] ? `<span class="ptag">客人${LANG_TAG[o.lang]}</span>` : '')
-    + (o.status === '已取消' ? '' : `<span class="ptag ${printed ? 'ok' : 'no'}">${printed ? '已印' : '未印'}</span>`);
+    + (o.status === '已取消' ? '' : o.paid ? `<span class="ptag ok">已付款</span><span class="ptag ${printed ? 'ok' : 'no'}">${printed ? '已印' : '未印'}</span>` : '<span class="ptag no">未付款</span>');
   return `<div class="kcard s-${esc(o.status)}">
     <div class="ord-h"><span><b>${esc(tLabel(o.table))}</b>・${o.people} 人・#${esc(o.no.slice(-3))}${tags}</span><span>${hhmm(o.time)}・${ago(o.time)}</span></div>
     ${o.lines.map((l, i) => kLine(o, l, i)).join('')}
     <div class="ord-h" style="margin-top:6px"><span class="badge b-${esc(o.status)}">${esc(o.status)}</span><span>${money(o.total)}</span></div>
-    ${o.status === '已取消' ? '' : kMinLine(o.table)}
-    ${acts ? `<div class="acts">${acts}</div>` : ''}
+    ${o.status === '已取消' ? '' : kPayLine(o)}
+    ${S.payOpen === o.no ? payBox(o.no, kOrderDue(o)) : acts ? `<div class="acts">${acts}</div>` : ''}
   </div>`;
+}
+// 收款資訊：未付款顯示要收多少（含低消補差），已付款顯示已收金額
+function kPayLine(o) {
+  const tb = S.kitchen.tables.find(x => x.table === o.table) || { minimum: 0, people: 0 };
+  const due = kOrderDue(o);
+  if (o.paid) return `<div class="kmin ok">已收 ${money(due)}${due > o.total ? `（含低消補差 ${money(due - o.total)}）` : ''}</div>`;
+  return `<div class="kmin">這張單收 <b>${money(due)}</b>${due > o.total ? `<br>低消 ${tb.people} 人 × ${money(S.st.minPerPerson)} = ${money(tb.minimum)}，含補差 ${money(due - o.total)}` : ''}</div>`;
 }
 // 這桌目前的低消狀態：未達低消時，結帳以低消金額計
 function kMinLine(table) {
@@ -1544,18 +1614,36 @@ function kMinLine(table) {
   if (tb.total >= tb.minimum) return `<div class="kmin ok">本桌累計 ${money(tb.total)}・已達低消</div>`;
   return `<div class="kmin">本桌累計 ${money(tb.total)}・低消 ${tb.people} 人 × ${money(S.st.minPerPerson)} = ${money(tb.minimum)}<br><b>未達低消，結帳以 ${money(due)} 計（補差 ${money(due - tb.total)}）</b></div>`;
 }
+// 桌況（併在訂單分頁上方）：用餐中的桌子、已收金額、清桌
+function tableStrip() {
+  const k = S.kitchen;
+  const busy = k.tables.filter(t => k.orders.some(o => o.table === t.table));
+  if (!busy.length) return '';
+  return `<div class="sec-t">桌況（${busy.length} 桌用餐中）<small>　客人離開後按「清桌」</small></div><div class="tstrip">${busy.map(t => {
+    const os = k.orders.filter(o => o.table === t.table && o.status !== '已取消');
+    const paid = os.filter(o => o.paid).reduce((s, o) => s + kOrderDue(o), 0);
+    const nUnpaid = os.filter(o => !o.paid).length, nCook = os.filter(o => o.paid && o.status !== '已出餐').length;
+    const why = nUnpaid ? `未付款 ${nUnpaid} 張` : nCook ? `未出餐 ${nCook} 張` : '';
+    return `<div class="tchip"><b>${esc(t.table)}</b><span>${t.people} 人・已收 ${money(paid)}</span>
+      ${why ? `<small class="${nUnpaid ? 'warn' : ''}">${why}</small>` : armBtn('clr:' + t.table, '清桌', '確定清桌？', 'ghost')}</div>`;
+  }).join('')}</div>`;
+}
 function tcard(t) {
-  const idle = !t.total && !t.people;
-  const due = Math.max(t.total, t.minimum);
-  return `<div class="tcard ${idle ? 'idle' : ''}">
+  const k = S.kitchen;
+  const os = k.orders.filter(o => o.table === t.table && o.status !== '已取消');
+  if (!k.orders.some(o => o.table === t.table)) return `<div class="tcard idle"><h4>${esc(t.table)}</h4><div style="color:var(--muted);font-size:14px">空桌</div></div>`;
+  const paid = os.filter(o => o.paid).reduce((s, o) => s + kOrderDue(o), 0);
+  const unpaid = os.filter(o => !o.paid), nCook = os.filter(o => o.paid && o.status !== '已出餐').length;
+  const unpaidAmt = unpaid.reduce((s, o) => s + kOrderDue(o), 0);
+  return `<div class="tcard">
     <h4>${esc(t.table)}</h4>
-    ${idle ? '<div style="color:var(--muted);font-size:14px">空桌</div>' : `
-      <div class="sum"><span>人數</span><span>${t.people} 人</span></div>
-      <div class="sum"><span>已點金額</span><span>${money(t.total)}</span></div>
-      <div class="sum muted"><span>低消</span><span>${money(t.minimum)}</span></div>
-      <div class="sum big"><span>應收</span><span>${money(due)}</span></div>
-      ${due > t.total ? `<div class="hint">未達低消，補差 ${money(due - t.total)}</div>` : ''}
-      ${S.payOpen === t.table ? payBox(t.table, due) : `<button class="btn" data-act="payopen" data-t="${esc(t.table)}">結帳</button>`}`}
+    <div class="sum"><span>人數</span><span>${t.people} 人</span></div>
+    <div class="sum"><span>已點金額</span><span>${money(t.total)}</span></div>
+    <div class="sum muted"><span>低消</span><span>${money(t.minimum)}</span></div>
+    <div class="sum big"><span>已收款</span><span>${money(paid)}</span></div>
+    ${unpaid.length ? `<div class="hint">未付款 ${unpaid.length} 張・${money(unpaidAmt)}</div><button class="btn" data-act="ktab" data-v="orders">到「訂單」收款</button>`
+      : nCook ? `<div class="hint ok">已全部付款・未出餐 ${nCook} 張</div>`
+      : `<div class="hint ok">已全部付款、出餐</div>${armBtn('clr:' + t.table, '清桌（客人已離開）', '確定清桌？', 'btn')}`}
   </div>`;
 }
 // ===== 結帳收款：預測客人會給的金額、算找零（新台幣）=====
@@ -1576,6 +1664,16 @@ function changeHtml(due, recv) {
   const ch = recv - due;
   return ch ? `<span class="pchg">找零 ${money(ch)}</span><small>${changeParts(ch)}</small>` : '<span class="pchg">剛好，不用找零</span>';
 }
+// 這張單要收多少：一桌第一次收款就補足低消，之後加點照實際金額
+function orderDue(o, list, minimum) {
+  if (o.paid) return o.due != null ? o.due : o.total;
+  const paidSoFar = list.filter(x => x.paid && x.status !== '已取消' && x.no !== o.no).reduce((s, x) => s + (x.due != null ? x.due : x.total), 0);
+  return o.total + Math.max(0, minimum - paidSoFar - o.total);
+}
+function kOrderDue(o) {
+  const k = S.kitchen, tb = k.tables.find(x => x.table === o.table) || { minimum: 0 };
+  return orderDue(o, k.orders.filter(x => x.table === o.table), tb.minimum);
+}
 function payBox(table, due) {
   const r = S.payRecv || 0;
   return `<div class="paybox">
@@ -1583,7 +1681,7 @@ function payBox(table, due) {
       <div class="psug">${paySuggest(due).map(v => `<button class="abtn ${r === v ? 'on' : ''}" data-act="paysug" data-v="${v}">${v === due ? '剛好 ' : ''}${money(v)}</button>`).join('')}</div>
       <input id="precv" class="pin" type="number" inputmode="numeric" min="0" step="1" placeholder="或輸入收款金額" value="${r || ''}" data-due="${due}">
       <div class="pres" id="pres">${changeHtml(due, r)}</div>
-      <div class="hdrow"><button class="btn" data-act="payok" data-t="${esc(table)}" data-due="${due}">確認結帳</button><button class="btn alt" data-act="paycancel">取消</button></div>
+      <div class="hdrow"><button class="btn" data-act="payok" data-t="${esc(table)}" data-due="${due}">確認收款</button><button class="btn alt" data-act="paycancel">取消</button></div>
     </div>`;
 }
 async function kAction(fn, okMsg) {
@@ -1608,7 +1706,7 @@ const SPP = '00001101-0000-1000-8000-00805f9b34fb';
 const MODE_NAME = { serial: '藍牙直連', rawbt: '手機 RawBT', browser: '電腦瀏覽器列印' };
 
 function isPrinted(o) { return o.printed || P.done.has(o.no); }
-function needPrint(o) { return !isPrinted(o) && o.status !== '已取消'; }
+function needPrint(o) { return !isPrinted(o) && o.status !== '已取消' && o.paid; } // 先收款才印
 function canAutoSend() { return !(P.mode === 'rawbt' && !P.rawAuto) && !(P.mode === 'serial' && !SER.ok); }
 function printStatus() {
   if (!P.auto) return '本機不負責出單';
@@ -2313,7 +2411,7 @@ function histBody() {
   const tables = h.data ? [...new Set(h.data.orders.map(o => o.table))] : [];
   const card = o => `<div class="kcard hcard ${o.status === '已取消' ? 'cxl' : ''}">
       <div class="ord-h"><span><b>#${esc(o.no.slice(-3))}</b>・${hhmm(o.time)}・${esc(o.table)}・${o.people} 人</span>
-        <span><span class="badge b-${esc(o.status)}">${esc(o.status)}</span> <span class="badge ${o.paid ? 'b-paid' : 'b-unpaid'}">${o.paid ? '已結帳' : '未結帳'}</span></span></div>
+        <span><span class="badge b-${esc(o.status)}">${esc(o.status)}</span> <span class="badge ${o.paid ? 'b-paid' : 'b-unpaid'}">${o.paid ? '已付款' : '未付款'}</span></span></div>
       <div class="hno">單號 ${esc(o.no)}</div>
       ${o.lines.map(lineRow).join('')}
       <div class="sum big"><span>金額</span><span>${money(o.total)}</span></div>
@@ -2406,6 +2504,17 @@ document.addEventListener('click', async e => {
   if (!el) { if (e.target.id === 'overlay' && S.sheet !== 'done') closeSheet(); return; }
   const a = el.dataset.act;
   if (a === 'add') { const it = S.map[el.dataset.id]; if (!S.st.open) return toast(tr('pausedToast'), true); needsOptions(it) || it.photo ? openOptions(it.id) : addSimple(it.id); }
+  else if (a === 'sub') {
+    // 菜單上直接減一份（不用打開購物車）：從最後加的那一筆開始減
+    let i = -1;
+    S.cart.forEach((l, j) => { if (l.id === el.dataset.id) i = j; });
+    if (i < 0) return;
+    const l = S.cart[i];
+    l.qty -= 1;
+    if (l.qty <= 0) S.cart.splice(i, 1);
+    saveCart(); render();
+    toast(tr('removedItem', lineName(l)));
+  }
   else if (a === 'cat') { const sec = document.getElementById('cat-' + el.dataset.i); if (sec) window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - (DEMO ? 90 : 52), behavior: 'smooth' }); }
   else if (a === 'ppl') { S.people = Math.max(0, Math.min(50, (S.people || 0) + Number(el.dataset.d))); saveCart(); render(); renderSheet(); }
   else if (a === 'close') { closeSheet(); render(); }
@@ -2415,6 +2524,14 @@ document.addEventListener('click', async e => {
   else if (a === 'lang') { setLang(el.dataset.v); render(); renderSheet(); }
   else if (a === 'catf') pickCat(Number(el.dataset.i));
   else if (a === 'cart') { openSheet('cart'); try { if (S.view === 'kitchen') { S.needMenu = true; await loadKitchen(); } else await loadMenu(true); renderSheet(); } catch (err) {} }
+  else if (a === 'crm') {
+    // 購物車：點錯的品項直接取消（還沒送單）
+    const i = Number(el.dataset.i), l = S.cart[i];
+    if (!l) return;
+    S.cart.splice(i, 1); saveCart(); render();
+    toast(tr('removedItem', lineName(l)));
+    if (!S.cart.length) closeSheet(); else renderSheet();
+  }
   else if (a === 'cqty') {
     const l = S.cart[Number(el.dataset.i)];
     l.qty += Number(el.dataset.d);
@@ -2443,7 +2560,7 @@ document.addEventListener('click', async e => {
       if (l) kOptim('dline', [no, idx], { action: 'delLine', no, idx, id: l.id }, '已刪除第 ' + (idx + 1) + ' 項：' + l.name);
     }
     else if (kind === 'cancel') kOptim('status', [val, '已取消'], { action: 'status', no: val, status: '已取消' }, '已取消，庫存已加回');
-    else kOptim('pay', val, { action: 'checkout', table: val }, '桌號 ' + val + ' 已結帳');
+    else if (kind === 'clr') kOptim('clr', val, { action: 'closeTable', table: val }, '桌號 ' + val + ' 已清桌');
   }
   else if (a === 'print') {
     const o = S.kitchen && S.kitchen.orders.find(x => x.no === el.dataset.no);
@@ -2506,10 +2623,10 @@ document.addEventListener('click', async e => {
   else if (a === 'paycancel') { S.payOpen = null; S.payRecv = 0; render(); }
   else if (a === 'paysug') { S.payRecv = Number(el.dataset.v); render(); }
   else if (a === 'payok') {
-    const due = Number(el.dataset.due), r = S.payRecv || 0, tb = el.dataset.t;
+    const due = Number(el.dataset.due), r = S.payRecv || 0, no = el.dataset.t;
     if (r && r < due) { toast('收款不足，還差 ' + money(due - r), true); return; }
     S.payOpen = null; S.payRecv = 0;
-    kOptim('pay', tb, { action: 'checkout', table: tb, received: r || '' }, '桌號 ' + tb + ' 已結帳' + (r > due ? '，找零 ' + money(r - due) : ''));
+    kOptim('payo', [no, due], { action: 'payOrder', no, received: r || '' }, '#' + no.slice(-3) + ' 已收款 ' + money(due) + (r > due ? '，找零 ' + money(r - due) : '') + '，可以開始製作');
   }
   else if (a === 'hload') loadHist();
   else if (a === 'hpask') { S.purge = el.dataset.no; render(); const i = $('#ppin'); if (i) i.focus(); }
